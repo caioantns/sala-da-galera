@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sala da Galera</title>
+  <meta name="robots" content="noindex">
+  <link rel="stylesheet" href="/estilo.css">
+</head>
+<body>
+  <div class="sala">
+    <header class="topo">
+      <div class="marca"><span class="ponto-vivo"></span></div>
+      <div class="titulo" id="titulo">Carregando…</div>
+      <button class="botao pequeno" id="copiar">Copiar link</button>
+    </header>
+
+    <div class="corpo">
+      <main>
+        <div class="abas" role="tablist">
+          <button class="aba" role="tab" data-modo="youtube" aria-selected="true">YouTube junto</button>
+          <button class="aba" role="tab" data-modo="tela" aria-selected="false">Tela</button>
+        </div>
+
+        <section id="painel-youtube">
+          <form class="barra" id="form-yt">
+            <input class="campo" id="link-yt" placeholder="Cole o link do YouTube (vídeo, shorts ou youtu.be)" autocomplete="off">
+            <button class="botao primario" type="submit">Tocar para todos</button>
+          </form>
+          <div class="tela-video">
+            <div id="yt-player"></div>
+            <div class="vazio" id="yt-vazio"><div><strong>Nenhum vídeo ainda</strong>Cole um link acima e ele toca para todo mundo, sincronizado.</div></div>
+          </div>
+          <p class="dica" id="yt-status">Play, pause e pulos no vídeo valem para todos.</p>
+        </section>
+
+        <section id="painel-tela" hidden>
+          <div class="barra">
+            <button class="botao primario" id="btn-transmitir">Transmitir minha tela</button>
+            <button class="botao perigo" id="btn-parar" hidden>Parar transmissão</button>
+            <button class="botao" id="btn-som" hidden>Ativar som</button>
+            <span class="status" id="tela-status"></span>
+          </div>
+          <div class="tela-video">
+            <video id="video-tela" autoplay playsinline></video>
+            <div class="vazio" id="tela-vazio"><div><strong>Ninguém transmitindo</strong>Clique em “Transmitir minha tela” e escolha uma aba ou janela.</div></div>
+          </div>
+          <p class="dica">Para mandar o som, escolha uma <b>aba do Chrome</b> e marque “Compartilhar áudio da aba”. Transmitir funciona no Chrome ou no Edge do computador; no celular dá para assistir.</p>
+        </section>
+      </main>
+
+      <aside class="lateral">
+        <div class="cartao">
+          <h3>Na sala (<span id="contagem">0</span>)</h3>
+          <ul class="pessoas" id="pessoas"></ul>
+        </div>
+        <div class="cartao">
+          <h3>Dicas</h3>
+          <ul class="dicas">
+            <li>A voz fica na call do Discord.</li>
+            <li>Use fone para o microfone não pegar o som do vídeo.</li>
+            <li>Se um vídeo não abrir aqui, ele bloqueia players externos. Use a aba Tela.</li>
+          </ul>
+        </div>
+      </aside>
+    </div>
+  </div>
+
+  <div class="sobre" id="entrar">
+    <form class="cartao" id="form-entrar">
+      <h2 id="entrar-titulo">Entrar na sala</h2>
+      <p>Seu nome aparece para a galera. Entrar também libera o som do vídeo no navegador.</p>
+      <label class="rotulo" for="nome">Seu nome</label>
+      <input class="campo" id="nome" maxlength="24" required>
+      <div style="margin-top:16px"><button class="botao primario" type="submit" style="width:100%">Entrar</button></div>
+    </form>
+  </div>
+
+  <div class="sobre" id="encerrada" hidden>
+    <div class="cartao">
+      <h2>Sala encerrada</h2>
+      <p id="motivo">Essa sala não existe mais.</p>
+      <a class="botao" href="/">Abrir outra sala</a>
+    </div>
+  </div>
+
+  <div class="aviso" id="aviso" hidden></div>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script src="/sala.js"></script>
+</body>
+</html>

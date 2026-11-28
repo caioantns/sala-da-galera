@@ -1,0 +1,59 @@
+# Sala da Galera
+
+Sala privada para assistir junto com a galera do Discord: **YouTube sincronizado** ou **transmissão de tela**, com a voz continuando na call. O bot abre a sala com `/live abrir`, posta o link no canal e fecha tudo quando a live acaba.
+
+O vídeo nunca passa pelo Discord. A sala é um site próprio (Express + Socket.IO), e a tela vai direto de navegador para navegador por WebRTC.
+
+## Como funciona
+
+| Modo | O que acontece |
+| --- | --- |
+| YouTube junto | Cada um toca o vídeo no próprio navegador. Play, pause e pulos de qualquer pessoa valem para todos, e quem entra no meio cai no ponto certo. |
+| Tela | Uma pessoa transmite uma aba ou janela (Chrome/Edge no PC). O servidor só faz a sinalização; o vídeo vai direto (P2P) para cada espectador. |
+
+## Rodar localmente
+
+```bash
+npm install
+cp .env.example .env   # opcional
+npm start              # http://localhost:3000
+```
+
+Sem `DISCORD_TOKEN`, roda só o site: abra a página inicial e crie uma sala.
+
+## Variáveis de ambiente
+
+| Variável | Para quê |
+| --- | --- |
+| `DISCORD_TOKEN` | Token do bot. Sem ele, o bot não liga. |
+| `GUILD_ID` | ID do servidor. O `/live` aparece na hora (sem isso, até 1 h). |
+| `LIVE_ROLE_ID` | Cargo marcado quando uma live abre (opcional). |
+| `PUBLIC_URL` | Endereço do site. No Railway é automático (`RAILWAY_PUBLIC_DOMAIN`). |
+| `CREATE_KEY` | Exige uma chave para criar salas pela página inicial (opcional). |
+| `TURN_URL`, `TURN_USERNAME`, `TURN_CREDENTIAL` | Servidor TURN para quem não consegue conectar direto na transmissão de tela. |
+
+## Comandos do bot
+
+| Comando | O que faz |
+| --- | --- |
+| `/live abrir [titulo] [modo]` | Cria a sala e posta o card com o botão **Assistir** |
+| `/live parar` | Encerra a sua sala (ou a única aberta) |
+| `/live lista` | Lista as salas abertas no servidor |
+| `/live link` | Manda o link só para você |
+
+A sala também fecha sozinha 2 min depois que quem abriu sai da call, após 30 min vazia ou após 12 h.
+
+### Criar o bot
+
+1. [Discord Developer Portal](https://discord.com/developers/applications) → **New Application** → aba **Bot** → **Reset Token** e copie para `DISCORD_TOKEN`.
+2. **OAuth2 → URL Generator**: marque `bot` e `applications.commands`; permissões `View Channels`, `Send Messages`, `Embed Links`, `Mention Everyone` (só se usar `LIVE_ROLE_ID`).
+3. Abra a URL gerada e adicione o bot ao servidor.
+
+Nenhuma intent privilegiada é necessária.
+
+## Limites
+
+- As salas ficam na memória: um deploy ou reinício fecha as salas abertas.
+- A transmissão de tela é P2P: quem transmite envia uma cópia para cada espectador, então funciona bem para poucas pessoas (algo como 3 a 5).
+- Alguns vídeos do YouTube bloqueiam players externos. Para esses, use o modo Tela.
+- Em algumas redes a conexão direta falha; aí é preciso configurar um TURN.

@@ -1,0 +1,22 @@
+{
+  "name": "sala-da-galera",
+  "version": "1.0.0",
+  "description": "Sala privada para a galera do Discord: YouTube sincronizado e transmissão de tela fora do Discord, com bot que abre e fecha as salas",
+  "main": "src/server.js",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "node --watch src/server.js"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "license": "MIT",
+  "dependencies": {
+    "discord.js": "^14.28.1",
+    "dotenv": "^18.0.10",
+    "express": "^4.22.3",
+    "socket.io": "^4.8.4"
+  }
+}

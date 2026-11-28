@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sala da Galera</title>
+  <meta name="robots" content="noindex">
+  <link rel="stylesheet" href="/estilo.css">
+</head>
+<body>
+  <main class="inicio">
+    <div class="marca"><span class="ponto-vivo"></span> Sala da Galera</div>
+    <h1>YouTube junto ou a tela de alguém, com a voz no Discord.</h1>
+    <p class="sub">Abra uma sala, mande o link para a galera e assistam juntos. O play, o pause e os pulos no vídeo valem para todo mundo.</p>
+
+    <div class="grade-inicio">
+      <section class="cartao">
+        <h2>Abrir uma sala</h2>
+        <form id="form-criar">
+          <div>
+            <label class="rotulo" for="titulo">Nome da live</label>
+            <input class="campo" id="titulo" maxlength="80" placeholder="Ex.: Sessão de trailer">
+          </div>
+          <div>
+            <label class="rotulo" for="nome">Seu nome</label>
+            <input class="campo" id="nome" maxlength="24" placeholder="Como a galera te chama" required>
+          </div>
+          <div>
+            <label class="rotulo" for="modo">Começar com</label>
+            <select class="campo" id="modo">
+              <option value="youtube">YouTube junto (sincronizado)</option>
+              <option value="tela">Transmitir minha tela</option>
+            </select>
+          </div>
+          <div id="bloco-chave" hidden>
+            <label class="rotulo" for="chave">Chave para criar salas</label>
+            <input class="campo" id="chave" type="password" autocomplete="off">
+          </div>
+          <button class="botao primario" type="submit">Abrir sala</button>
+        </form>
+        <p class="nota">No Discord, o comando <code>/live abrir</code> faz a mesma coisa e já posta o link no canal.</p>
+      </section>
+
+      <section class="cartao">
+        <h2>Como funciona</h2>
+        <ol class="passos">
+          <li><b>Abra a sala</b> aqui ou com <code>/live abrir</code> no Discord.</li>
+          <li><b>Mande o link</b>. Só quem tem o link entra.</li>
+          <li><b>YouTube junto:</b> cole o link do vídeo e ele toca para todos, sincronizado.</li>
+          <li><b>Tela:</b> transmita uma aba ou janela direto do Chrome ou do Edge no PC.</li>
+          <li><b>A conversa continua na call do Discord.</b> Use fone para não dar eco.</li>
+        </ol>
+      </section>
+    </div>
+  </main>
+
+  <div class="aviso" id="aviso" hidden></div>
+
+  <script>
+    const $ = (s) => document.querySelector(s);
+    $("#nome").value = localStorage.getItem("nome") || "";
+    fetch("/api/config").then((r) => r.json()).then((c) => { $("#bloco-chave").hidden = !c.precisaChave; });
+
+    function avisar(texto) {
+      const el = $("#aviso");
+      el.textContent = texto;
+      el.hidden = false;
+      clearTimeout(avisar.t);
+      avisar.t = setTimeout(() => (el.hidden = true), 4000);
+    }
+
+    $("#form-criar").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const nome = $("#nome").value.trim();
+      localStorage.setItem("nome", nome);
+      const resp = await fetch("/api/salas", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ titulo: $("#titulo").value, nome, modo: $("#modo").value, chave: $("#chave").value }),
+      });
+      const dados = await resp.json().catch(() => ({}));
+      if (!resp.ok) return avisar(dados.erro || "Não deu para abrir a sala.");
+      location.href = `/sala/${dados.id}`;
+    });
+  </script>
+</body>
+</html>
