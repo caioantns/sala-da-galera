@@ -179,6 +179,18 @@ export async function iniciarBot({ linkDaSala }) {
     }
   });
 
+  // Se o bot for adicionado ao servidor depois de ligar, registra o /live na hora
+  client.on("guildCreate", async (guild) => {
+    const alvos = (GUILD_ID || "").split(",").map((g) => g.trim());
+    if (!alvos.includes(guild.id)) return;
+    try {
+      await guild.commands.set([comando.toJSON()]);
+      console.log(`🤖 /live registrado no servidor ${guild.name}`);
+    } catch (err) {
+      console.error("❌ Não consegui registrar o /live:", err?.message ?? err);
+    }
+  });
+
   client.once("clientReady", async () => {
     const dados = [comando.toJSON()];
     try {
