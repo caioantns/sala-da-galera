@@ -340,6 +340,8 @@
     $("#btn-transmitir").hidden = transmitindo;
     $("#btn-transmitir").disabled = outroTransmitindo;
     $("#btn-parar").hidden = !transmitindo;
+    $("#qualidade").hidden = outroTransmitindo;
+    $("#qualidade").disabled = transmitindo;
     $("#tela-vazio").hidden = Boolean(transmissorId);
     const status = $("#tela-status");
     status.replaceChildren();
@@ -408,18 +410,116 @@
     pendentes.delete(id);
   }
 
+  // ---- Qualidade ----
+  // Perfis de envio. "detail" segura a resolução (fica nítido); "motion" segura os quadros por segundo.
+  const PERFIS = {
+    1080: { largura: 1920, altura: 1080, fps: 30, bitrate: 8_000_000, dica: "detail", degradacao: "maintain-resolution" },
+    720: { largura: 1280, altura: 720, fps: 60, bitrate: 6_000_000, dica: "motion", degradacao: "maintain-framerate" },
+    1440: { largura: 2560, altura: 1440, fps: 30, bitrate: 14_000_000, dica: "detail", degradacao: "maintain-resolution" },
+  };
+  const perfilAtual = () => PERFIS[$("#qualidade").value] || PERFIS[1080];
+
+  // H.264 costuma ter codificação por hardware: gasta menos CPU, e CPU no limite é o que derruba a resolução
+  function preferirCodecs(pc) {
+    const caps = window.RTCRtpSender?.getCapabilities?.("video");
+    if (!caps) return;
+    const ordem = ["video/H264", "video/VP9", "video/VP8"];
+    const nota = (c) => (ordem.includes(c.mimeType) ? ordem.indexOf(c.mimeType) : ordem.length);
+    const codecs = [...caps.codecs].sort((a, b) => nota(a) - nota(b));
+    for (const t of pc.getTransceivers()) {
+      if (t.sender.track?.kind === "video" && t.setCodecPreferences) {
+        try { t.setCodecPreferences(codecs); } catch (err) { console.warn("codecs", err); }
+      }
+    }
+  }
+
+  async function ajustarEnvio(pc) {
+    const perfil = perfilAtual();
+    for (const sender of pc.getSenders()) {
+      if (!sender.track) continue;
+      const p = sender.getParameters();
+      if (!p.encodings?.length) p.encodings = [{}];
+      if (sender.track.kind === "video") {
+        p.encodings[0].maxBitrate = perfil.bitrate;
+        p.encodings[0].maxFramerate = perfil.fps;
+        p.encodings[0].scaleResolutionDownBy = 1;
+        p.degradationPreference = perfil.degradacao;
+      } else {
+        p.encodings[0].maxBitrate = 160_000;
+      }
+      try {
+        await sender.setParameters(p);
+      } catch {
+        delete p.degradationPreference;
+        await sender.setParameters(p).catch((err) => console.warn("parâmetros", err));
+      }
+    }
+  }
+
+  // Começa a transmissão já com ~3 Mbps em vez dos ~0,3 Mbps padrão (senão fica borrado nos primeiros segundos)
+  function comBitrateInicial(sdp) {
+    let noVideo = false;
+    return sdp
+      .split("\r\n")
+      .map((l) => {
+        if (l.startsWith("m=")) noVideo = l.startsWith("m=video");
+        if (noVideo && l.startsWith("a=fmtp:") && !l.includes("apt=") && !l.includes("x-google-start-bitrate")) {
+          return `${l};x-google-start-bitrate=3000`;
+        }
+        return l;
+      })
+      .join("\r\n");
+  }
+
   async function ofertarPara(id) {
     if (!streamLocal) return;
     try {
       fecharConexao(id);
       const pc = novaConexao(id);
       for (const trilha of streamLocal.getTracks()) pc.addTrack(trilha, streamLocal);
+      preferirCodecs(pc);
       await pc.setLocalDescription(await pc.createOffer());
       socket.emit("sinal", { para: id, dados: { descricao: pc.localDescription } });
+      await ajustarEnvio(pc);
     } catch (err) {
       console.warn("oferta", err);
     }
   }
+
+  // ---- Estatísticas: o que está saindo e chegando de verdade ----
+  const bytesAnteriores = new Map();
+  const motivoLimite = { cpu: "limitado pela CPU de quem transmite", bandwidth: "limitado pela internet" };
+
+  async function lerEstatisticas() {
+    const el = $("#tela-stats");
+    const transmitindo = Boolean(streamLocal) && transmissorId === eu;
+    const pcs = transmitindo
+      ? [...conexoes.entries()].filter(([, pc]) => pc.connectionState === "connected")
+      : [[transmissorId, conexoes.get(transmissorId)]].filter(([, pc]) => pc?.connectionState === "connected");
+    if (!pcs.length) {
+      el.textContent = "";
+      return;
+    }
+    const linhas = [];
+    for (const [id, pc] of pcs) {
+      const stats = await pc.getStats().catch(() => null);
+      if (!stats) continue;
+      for (const r of stats.values()) {
+        const tipo = transmitindo ? "outbound-rtp" : "inbound-rtp";
+        if (r.type !== tipo || r.kind !== "video") continue;
+        const bytes = transmitindo ? r.bytesSent : r.bytesReceived;
+        const ant = bytesAnteriores.get(id);
+        const mbps = ant ? ((bytes - ant.bytes) * 8) / ((r.timestamp - ant.ts) * 1000) : 0;
+        bytesAnteriores.set(id, { bytes, ts: r.timestamp });
+        const res = r.frameWidth ? `${r.frameWidth}×${r.frameHeight}` : "…";
+        const fps = r.framesPerSecond ? `${Math.round(r.framesPerSecond)} fps` : "";
+        const limite = transmitindo && motivoLimite[r.qualityLimitationReason] ? ` · ${motivoLimite[r.qualityLimitationReason]}` : "";
+        linhas.push(`${res} · ${fps} · ${mbps.toFixed(1).replace(".", ",")} Mbps${limite}`);
+      }
+    }
+    el.textContent = linhas.length ? `${transmitindo ? "Enviando" : "Recebendo"}: ${linhas[0]}` : "";
+  }
+  setInterval(lerEstatisticas, 2000);
 
   async function aoSinal({ de, dados }) {
     try {
@@ -429,7 +529,12 @@
         const pc = novaConexao(de);
         await pc.setRemoteDescription(dados.descricao);
         await aplicarPendentes(de, pc);
-        await pc.setLocalDescription(await pc.createAnswer());
+        const resposta = await pc.createAnswer();
+        try {
+          await pc.setLocalDescription({ type: "answer", sdp: comBitrateInicial(resposta.sdp) });
+        } catch {
+          await pc.setLocalDescription(resposta);
+        }
         socket.emit("sinal", { para: de, dados: { descricao: pc.localDescription } });
       } else if (dados?.descricao?.type === "answer") {
         const pc = conexoes.get(de);
@@ -469,10 +574,19 @@
     if (!navigator.mediaDevices?.getDisplayMedia) {
       return avisar("Esse navegador não transmite tela. Use o Chrome ou o Edge no computador.", 6000);
     }
+    const perfil = perfilAtual();
     try {
       streamLocal = await navigator.mediaDevices.getDisplayMedia({
-        video: { frameRate: { ideal: 30, max: 30 } },
-        audio: true,
+        video: {
+          width: { ideal: perfil.largura },
+          height: { ideal: perfil.altura },
+          frameRate: { ideal: perfil.fps, max: perfil.fps },
+        },
+        // Sem os filtros de microfone: o som do vídeo vai limpo
+        audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false },
+        selfBrowserSurface: "exclude",
+        surfaceSwitching: "include",
+        systemAudio: "include",
       });
     } catch (err) {
       streamLocal = null;
@@ -481,7 +595,7 @@
     }
     const [trilhaVideo] = streamLocal.getVideoTracks();
     if (trilhaVideo) {
-      trilhaVideo.contentHint = "motion";
+      trilhaVideo.contentHint = perfil.dica;
       trilhaVideo.addEventListener("ended", () => pararTransmissaoLocal(true));
     }
     socket.emit("tela:comecar", (resp) => {

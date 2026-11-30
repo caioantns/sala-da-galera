@@ -36,6 +36,11 @@
 
         <section id="painel-tela" hidden>
           <div class="barra">
+            <select class="campo" id="qualidade" title="Qualidade da transmissão" style="width:auto;flex:0 0 auto">
+              <option value="1080">1080p · 30 fps (recomendado)</option>
+              <option value="720">720p · 60 fps (mais fluido)</option>
+              <option value="1440">1440p · 30 fps (internet muito boa)</option>
+            </select>
             <button class="botao primario" id="btn-transmitir">Transmitir minha tela</button>
             <button class="botao perigo" id="btn-parar" hidden>Parar transmissão</button>
             <button class="botao" id="btn-som" hidden>Ativar som</button>
@@ -45,6 +50,7 @@
             <video id="video-tela" autoplay playsinline></video>
             <div class="vazio" id="tela-vazio"><div><strong>Ninguém transmitindo</strong>Clique em “Transmitir minha tela” e escolha uma aba ou janela.</div></div>
           </div>
+          <p class="dica" id="tela-stats"></p>
           <p class="dica">Para mandar o som, escolha uma <b>aba do Chrome</b> e marque “Compartilhar áudio da aba”. Transmitir funciona no Chrome ou no Edge do computador; no celular dá para assistir.</p>
         </section>
       </main>
