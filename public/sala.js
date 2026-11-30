@@ -177,6 +177,7 @@
   let ref = { videoId: null, tocando: false, pos: 0, em: performance.now() };
   let silencioAte = 0;
   let ultimaAmostra = null;
+  let tentativasDePlay = 0;
 
   const posEsperada = () => (ref.tocando ? ref.pos + (performance.now() - ref.em) / 1000 : ref.pos);
   const silenciar = (ms = 1500) => {
@@ -280,9 +281,14 @@
       return;
     }
     if (player.getVideoData?.().video_id !== videoId) {
-      silenciar();
-      player.cueVideoById(videoId);
+      // Troca de vídeo: carrega já no ponto certo e, se a sala está tocando, já começa tocando
+      silenciar(2500);
+      const inicio = Math.max(0, posEsperada());
+      if (ref.tocando) player.loadVideoById({ videoId, startSeconds: inicio });
+      else player.cueVideoById({ videoId, startSeconds: inicio });
+      return "trocou";
     }
+    return "mesmo";
   }
 
   function sincronizarPlayer(forcar) {
@@ -302,8 +308,9 @@
     if (estado.fimDaFila) status.textContent = "A fila acabou. Adicione mais vídeos para continuar.";
     else if (!entrando && trocou) status.textContent = estado.por ? `${estado.por} trocou o vídeo.` : "Próximo vídeo da fila.";
     else if (!entrando && estado.por) status.textContent = `${estado.por} ${estado.tocando ? "deu play" : "pausou"}.`;
-    await garantirPlayer(estado.videoId);
-    sincronizarPlayer(true);
+    tentativasDePlay = 0;
+    const resultado = await garantirPlayer(estado.videoId);
+    if (resultado !== "trocou") sincronizarPlayer(true);
   }
 
   function enviarYt(tocando, tempo) {
@@ -343,6 +350,16 @@
     if (!playerPronto || !ref.videoId || performance.now() < silencioAte) return;
     const estado = player.getPlayerState();
     const tocando = estado === YT.PlayerState.PLAYING;
+    if (tocando) tentativasDePlay = 0;
+    // Vídeo carregado mas parado (comum logo depois de pular): dá play de novo
+    if (ref.tocando && (estado === YT.PlayerState.CUED || estado === -1)) {
+      ultimaAmostra = null;
+      tentativasDePlay += 1;
+      player.seekTo(Math.max(0, posEsperada()), true);
+      player.playVideo();
+      if (tentativasDePlay === 4) avisar("O navegador bloqueou o play automático. Clique no vídeo uma vez para liberar.", 7000);
+      return;
+    }
     if (!tocando && estado !== YT.PlayerState.PAUSED) {
       ultimaAmostra = null;
       return;
