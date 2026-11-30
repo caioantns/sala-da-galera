@@ -203,8 +203,6 @@ button, input, select {
 .tela-video:hover .btn-tela-cheia, .btn-tela-cheia:focus-visible { opacity: 1; }
 .btn-tela-cheia:hover { background: rgba(34, 227, 107, 0.18); }
 @media (hover: none) { .btn-tela-cheia { opacity: 1; } }
-/* No YouTube o botão fica em cima, para não cobrir os controles do player */
-#painel-youtube .btn-tela-cheia { bottom: auto; top: 12px; }
 
 .tela-video:fullscreen { aspect-ratio: auto; width: 100vw; height: 100vh; border: 0; border-radius: 0; }
 .tela-video:-webkit-full-screen { aspect-ratio: auto; width: 100vw; height: 100vh; border: 0; border-radius: 0; }
