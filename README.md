@@ -1,4 +1,4 @@
-# Sala da Galera
+# SGStars Transmition
 
 Sala privada para assistir junto com a galera do Discord: **YouTube sincronizado** ou **transmissão de tela**, com a voz continuando na call. O bot abre a sala com `/live abrir`, posta o link no canal e fecha tudo quando a live acaba.
 

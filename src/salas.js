@@ -30,7 +30,7 @@ export function criarSala({ titulo, modo = "youtube", anfitriao = "", discord = 
   const agora = Date.now();
   const sala = {
     id,
-    titulo: limparTexto(titulo, 80) || "Sala da galera",
+    titulo: limparTexto(titulo, 80) || "Live da SGStars",
     modo: modo === "tela" ? "tela" : "youtube",
     anfitriao: limparTexto(anfitriao, 32),
     criadaEm: agora,

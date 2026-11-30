@@ -44,7 +44,7 @@
     if (!r || !r.ok) return mostrarEncerrada("essa sala não existe ou já foi encerrada");
     const sala = await r.json();
     $("#titulo").textContent = sala.titulo;
-    document.title = `${sala.titulo} · Sala da Galera`;
+    document.title = `${sala.titulo} · SGStars Transmition`;
     $("#entrar-titulo").textContent = `Entrar em “${sala.titulo}”`;
     $("#nome").value = localStorage.getItem("nome") || "";
     $("#nome").focus();
@@ -611,6 +611,32 @@
         avisar("Sem som: para mandar o áudio, escolha uma aba do Chrome e marque “Compartilhar áudio da aba”.", 8000);
       }
       atualizarTela();
+    });
+  }
+
+  // ---- Tela cheia (YouTube e transmissão) ----
+  function alternarTelaCheia(caixa) {
+    const atual = document.fullscreenElement || document.webkitFullscreenElement;
+    if (atual) return (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+    const pedir = caixa.requestFullscreen || caixa.webkitRequestFullscreen;
+    if (pedir) return Promise.resolve(pedir.call(caixa)).catch(() => {});
+    // iPhone: só o próprio <video> entra em tela cheia
+    const v = caixa.querySelector("video");
+    if (v?.webkitEnterFullscreen) v.webkitEnterFullscreen();
+    else avisar("Esse navegador não deixa colocar em tela cheia.");
+  }
+
+  for (const btn of document.querySelectorAll(".btn-tela-cheia")) {
+    btn.addEventListener("click", () => alternarTelaCheia(btn.closest(".tela-video")));
+  }
+  video.addEventListener("dblclick", () => alternarTelaCheia(video.closest(".tela-video")));
+  for (const evento of ["fullscreenchange", "webkitfullscreenchange"]) {
+    document.addEventListener(evento, () => {
+      const cheia = Boolean(document.fullscreenElement || document.webkitFullscreenElement);
+      for (const btn of document.querySelectorAll(".btn-tela-cheia")) {
+        btn.title = cheia ? "Sair da tela cheia (Esc)" : "Tela cheia";
+        btn.setAttribute("aria-label", btn.title);
+      }
     });
   }
 

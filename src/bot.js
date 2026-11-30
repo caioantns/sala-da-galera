@@ -19,7 +19,7 @@ const NOME_DO_MODO = { youtube: "YouTube junto", tela: "Transmissão de tela" };
 
 const comando = new SlashCommandBuilder()
   .setName("live")
-  .setDescription("Sala da galera: YouTube junto ou transmissão de tela, fora do Discord")
+  .setDescription("SGStars Transmition: YouTube junto ou transmissão de tela, fora do Discord")
   .setContexts(InteractionContextType.Guild)
   .addSubcommand((s) =>
     s
@@ -58,7 +58,7 @@ export async function iniciarBot({ linkDaSala }) {
 
   function cardAberto(sala) {
     const embed = new EmbedBuilder()
-      .setColor(0xe5484d)
+      .setColor(0x22e36b)
       .setAuthor({ name: "● AO VIVO" })
       .setTitle(sala.titulo)
       .setDescription(
@@ -75,7 +75,7 @@ export async function iniciarBot({ linkDaSala }) {
 
   function cardEncerrado(sala, motivo) {
     const embed = new EmbedBuilder()
-      .setColor(0x6b6f76)
+      .setColor(0x2b3a30)
       .setAuthor({ name: "Live encerrada" })
       .setTitle(sala.titulo)
       .setDescription(`Durou ${duracao(sala.encerradaEm - sala.criadaEm)}. Motivo: ${motivo}.`)

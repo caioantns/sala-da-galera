@@ -3,14 +3,14 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Sala da Galera</title>
+  <title>SGStars Transmition</title>
   <meta name="robots" content="noindex">
   <link rel="stylesheet" href="/estilo.css">
 </head>
 <body>
   <div class="sala">
     <header class="topo">
-      <div class="marca"><span class="ponto-vivo"></span></div>
+      <div class="marca"><span class="ponto-vivo"></span><span>SG<span class="verde">Stars</span></span></div>
       <div class="titulo" id="titulo">Carregando…</div>
       <button class="botao pequeno" id="copiar">Copiar link</button>
     </header>
@@ -29,6 +29,7 @@
           </form>
           <div class="tela-video">
             <div id="yt-player"></div>
+            <button class="btn-tela-cheia" type="button" title="Tela cheia" aria-label="Tela cheia"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H5a2 2 0 0 0-2 2v3M21 8V5a2 2 0 0 0-2-2h-3M3 16v3a2 2 0 0 0 2 2h3M16 21h3a2 2 0 0 0 2-2v-3"/></svg></button>
             <div class="vazio" id="yt-vazio"><div><strong>Nenhum vídeo ainda</strong>Cole um link acima e ele toca para todo mundo, sincronizado.</div></div>
           </div>
           <p class="dica" id="yt-status">Play, pause e pulos no vídeo valem para todos.</p>
@@ -48,6 +49,7 @@
           </div>
           <div class="tela-video">
             <video id="video-tela" autoplay playsinline></video>
+            <button class="btn-tela-cheia" type="button" title="Tela cheia" aria-label="Tela cheia"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H5a2 2 0 0 0-2 2v3M21 8V5a2 2 0 0 0-2-2h-3M3 16v3a2 2 0 0 0 2 2h3M16 21h3a2 2 0 0 0 2-2v-3"/></svg></button>
             <div class="vazio" id="tela-vazio"><div><strong>Ninguém transmitindo</strong>Clique em “Transmitir minha tela” e escolha uma aba ou janela.</div></div>
           </div>
           <p class="dica" id="tela-stats"></p>

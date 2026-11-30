@@ -183,7 +183,7 @@ eventosSalas.on("encerrada", (sala, motivo) => {
 
 iniciarFaxina();
 servidor.listen(PORTA, () => {
-  console.log(`🌐 Sala da Galera em ${URL_BASE} (porta ${PORTA})`);
+  console.log(`🌐 SGStars Transmition em ${URL_BASE} (porta ${PORTA})`);
   iniciarBot({ linkDaSala }).catch((err) => console.error("❌ Bot não iniciou:", err?.message ?? err));
 });
 
