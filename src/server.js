@@ -11,11 +11,15 @@ import {
   listarSalas,
   salaPublica,
   estadoYt,
+  filaPublica,
+  novoItem,
+  LIMITE_FILA,
   limparTexto,
   eventosSalas,
   iniciarFaxina,
 } from "./salas.js";
 import { iniciarBot } from "./bot.js";
+import { buscarInfo, infoEmCache } from "./titulos.js";
 
 const PORTA = Number(process.env.PORT) || 3000;
 const URL_BASE = (
@@ -87,6 +91,49 @@ function pausarYt(sala, por) {
   io.to(sala.id).emit("yt:estado", estadoYt(sala));
 }
 
+// ---- Fila do YouTube ----
+const filasPendentes = new Map(); // salaId -> timeout (agrupa várias atualizações de título)
+
+function emitirFila(sala) {
+  clearTimeout(filasPendentes.get(sala.id));
+  filasPendentes.delete(sala.id);
+  io.to(sala.id).emit("fila", filaPublica(sala));
+}
+
+function emitirFilaDepois(sala) {
+  if (filasPendentes.has(sala.id)) return;
+  filasPendentes.set(sala.id, setTimeout(() => emitirFila(sala), 400));
+}
+
+function tocarItem(sala, item, por) {
+  sala.atual = item;
+  sala.yt = { videoId: item.videoId, itemId: item.id, tocando: true, tempo: item.inicio || 0, atualizadoEm: Date.now(), por };
+  if (sala.modo !== "youtube") mudarModo(sala, "youtube", por);
+  io.to(sala.id).emit("yt:estado", estadoYt(sala));
+}
+
+function avancar(sala, por) {
+  const proximo = sala.fila.shift();
+  if (proximo) tocarItem(sala, proximo, por);
+  else {
+    // Fila acabou: o vídeo atual fica parado
+    sala.yt = { ...sala.yt, tempo: estadoYt(sala).posicao, tocando: false, atualizadoEm: Date.now(), por };
+    io.to(sala.id).emit("yt:estado", { ...estadoYt(sala), fimDaFila: true });
+  }
+  emitirFila(sala);
+}
+
+async function preencherTitulos(sala, itens) {
+  await Promise.all(
+    itens
+      .filter((i) => !i.titulo)
+      .map(async (item) => {
+        Object.assign(item, await buscarInfo(item.videoId));
+        if (item.titulo && pegarSala(sala.id)) emitirFilaDepois(sala);
+      }),
+  );
+}
+
 function mudarModo(sala, modo, por) {
   if (sala.modo === modo) return;
   sala.modo = modo;
@@ -117,16 +164,87 @@ io.on("connection", (socket) => {
     mudarModo(sala, modo, socket.data.nome);
   });
 
-  // YouTube: quem der play, pause, pular ou trocar de vídeo vale para todos
+  // YouTube: play, pause e pulos no vídeo atual valem para todos
   socket.on("yt:atualizar", (dados) => {
     const sala = salaDoSocket();
     if (!sala || typeof dados !== "object" || dados === null) return;
-    const videoId = typeof dados.videoId === "string" && /^[\w-]{11}$/.test(dados.videoId) ? dados.videoId : sala.yt.videoId;
+    if (!sala.yt.videoId || dados.videoId !== sala.yt.videoId) return; // evento atrasado de um vídeo que já saiu
     const tempo = Number.isFinite(dados.tempo) && dados.tempo >= 0 ? Math.min(dados.tempo, 86_400) : 0;
-    if (!videoId) return;
-    sala.yt = { videoId, tocando: Boolean(dados.tocando), tempo, atualizadoEm: Date.now(), por: socket.data.nome };
+    sala.yt = { ...sala.yt, tocando: Boolean(dados.tocando), tempo, atualizadoEm: Date.now(), por: socket.data.nome };
     if (sala.modo !== "youtube") mudarModo(sala, "youtube", socket.data.nome);
     socket.to(sala.id).emit("yt:estado", estadoYt(sala));
+  });
+
+  // ---- Fila ----
+  socket.on("fila:adicionar", (dados) => {
+    const sala = salaDoSocket();
+    if (!sala || !Array.isArray(dados?.itens)) return;
+    const nome = socket.data.nome;
+    const itens = dados.itens
+      .slice(0, 200)
+      .filter((i) => typeof i?.videoId === "string" && /^[\w-]{11}$/.test(i.videoId))
+      .map((i) => {
+        const inicio = Number.isFinite(i.inicio) && i.inicio > 0 ? Math.min(i.inicio, 86_400) : 0;
+        const item = novoItem(i.videoId, nome, inicio);
+        Object.assign(item, infoEmCache(i.videoId));
+        return item;
+      });
+    if (!itens.length) return;
+
+    if (dados.agora || !sala.atual) {
+      const [primeiro, ...resto] = itens;
+      sala.fila.unshift(...resto);
+      tocarItem(sala, primeiro, nome);
+    } else {
+      sala.fila.push(...itens);
+    }
+    if (sala.fila.length > LIMITE_FILA) sala.fila.length = LIMITE_FILA;
+    emitirFila(sala);
+    preencherTitulos(sala, itens);
+  });
+
+  socket.on("fila:pular", () => {
+    const sala = salaDoSocket();
+    if (sala?.atual) avancar(sala, socket.data.nome);
+  });
+
+  // Cada navegador avisa quando o vídeo acaba; só o primeiro aviso do vídeo atual conta
+  socket.on("yt:terminou", (dados) => {
+    const sala = salaDoSocket();
+    if (sala?.atual && dados?.itemId === sala.atual.id) avancar(sala, "");
+  });
+
+  socket.on("fila:tocar", (dados) => {
+    const sala = salaDoSocket();
+    const i = sala ? sala.fila.findIndex((x) => x.id === dados?.itemId) : -1;
+    if (i < 0) return;
+    const [item] = sala.fila.splice(i, 1);
+    tocarItem(sala, item, socket.data.nome);
+    emitirFila(sala);
+  });
+
+  socket.on("fila:remover", (dados) => {
+    const sala = salaDoSocket();
+    const i = sala ? sala.fila.findIndex((x) => x.id === dados?.itemId) : -1;
+    if (i < 0) return;
+    sala.fila.splice(i, 1);
+    emitirFila(sala);
+  });
+
+  socket.on("fila:mover", (dados) => {
+    const sala = salaDoSocket();
+    const i = sala ? sala.fila.findIndex((x) => x.id === dados?.itemId) : -1;
+    const j = i + (dados?.direcao === -1 ? -1 : 1);
+    if (i < 0 || j < 0 || j >= sala.fila.length) return;
+    [sala.fila[i], sala.fila[j]] = [sala.fila[j], sala.fila[i]];
+    emitirFila(sala);
+  });
+
+  socket.on("fila:limpar", () => {
+    const sala = salaDoSocket();
+    if (!sala || !sala.fila.length) return;
+    sala.fila = [];
+    emitirFila(sala);
   });
 
   // Tela: uma pessoa transmite por vez, o servidor só repassa a sinalização WebRTC

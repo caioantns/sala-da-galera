@@ -37,7 +37,9 @@ export function criarSala({ titulo, modo = "youtube", anfitriao = "", discord = 
     vaziaDesde: agora,
     participantes: new Map(), // socketId -> { id, nome }
     transmissor: null, // socketId de quem está transmitindo a tela
-    yt: { videoId: null, tocando: false, tempo: 0, atualizadoEm: agora, por: "" },
+    yt: { videoId: null, itemId: null, tocando: false, tempo: 0, atualizadoEm: agora, por: "" },
+    atual: null, // item da fila que está tocando: { id, videoId, titulo, por }
+    fila: [], // próximos itens
     discord, // { guildId, canalId, mensagemId, anfitriaoId, canalVozId } quando aberta pelo bot
   };
   salas.set(id, sala);
@@ -69,7 +71,24 @@ export function posicaoYt(sala, agora = Date.now()) {
 }
 
 export function estadoYt(sala) {
-  return { videoId: sala.yt.videoId, tocando: sala.yt.tocando, posicao: posicaoYt(sala), por: sala.yt.por };
+  return {
+    videoId: sala.yt.videoId,
+    itemId: sala.yt.itemId,
+    tocando: sala.yt.tocando,
+    posicao: posicaoYt(sala),
+    por: sala.yt.por,
+  };
+}
+
+export const LIMITE_FILA = 300;
+
+export function novoItem(videoId, por, inicio = 0) {
+  return { id: novoId(8), videoId, titulo: "", canal: "", por: limparTexto(por, 24), inicio };
+}
+
+export function filaPublica(sala) {
+  const semInicio = ({ id, videoId, titulo, canal, por }) => ({ id, videoId, titulo, canal, por });
+  return { atual: sala.atual ? semInicio(sala.atual) : null, proximos: sala.fila.map(semInicio) };
 }
 
 export function salaPublica(sala) {
@@ -82,6 +101,7 @@ export function salaPublica(sala) {
     criadaEm: sala.criadaEm,
     transmissor: transmissor ? { id: transmissor.id, nome: transmissor.nome } : null,
     yt: estadoYt(sala),
+    fila: filaPublica(sala),
     participantes: [...sala.participantes.values()],
   };
 }

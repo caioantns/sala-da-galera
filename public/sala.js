@@ -70,6 +70,7 @@
         const { sala } = resp;
         aplicarModo(sala.modo);
         desenharPessoas(sala.participantes, sala.transmissor);
+        desenharFila(sala.fila);
         if (sala.yt.videoId) aplicarYtRemoto(sala.yt, true);
         if (sala.transmissor && sala.transmissor.id !== eu) {
           definirTransmissor(sala.transmissor.id, sala.transmissor.nome);
@@ -93,7 +94,11 @@
       if (modo !== modoAtual && por) avisar(`${por} trocou para ${modo === "tela" ? "Tela" : "YouTube junto"}.`, 2500);
       aplicarModo(modo);
     });
-    socket.on("yt:estado", (estado) => aplicarYtRemoto(estado, false));
+    socket.on("yt:estado", (estado) => {
+      aplicarYtRemoto(estado, false);
+      desenharFila();
+    });
+    socket.on("fila", desenharFila);
     socket.on("tela:comecou", ({ id, nome: quem }) => {
       definirTransmissor(id, quem);
       tentativas = 0;
@@ -116,6 +121,7 @@
     for (const aba of document.querySelectorAll(".aba")) aba.setAttribute("aria-selected", String(aba.dataset.modo === modo));
     $("#painel-youtube").hidden = modo !== "youtube";
     $("#painel-tela").hidden = modo !== "tela";
+    $("#fila").hidden = modo !== "youtube";
   }
 
   for (const aba of document.querySelectorAll(".aba")) {
@@ -189,10 +195,12 @@
     return apiYt;
   }
 
-  function extrairIdYoutube(texto) {
+  // Entende links de vídeo, shorts, youtu.be e playlists. Devolve { id, lista, inicio }.
+  function extrairLink(texto) {
     const valido = (id) => (/^[\w-]{11}$/.test(id || "") ? id : null);
+    const listaValida = (l) => (/^[\w-]{10,64}$/.test(l || "") ? l : null);
     texto = texto.trim();
-    if (valido(texto)) return { id: texto, inicio: 0 };
+    if (valido(texto)) return { id: texto, lista: null, inicio: 0 };
     let url;
     try {
       url = new URL(texto.startsWith("http") ? texto : `https://${texto}`);
@@ -201,14 +209,54 @@
     }
     const t = url.searchParams.get("t") || url.searchParams.get("start") || "";
     const m = /^(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s?)?$/.exec(t);
-    const inicio = m ? (Number(m[1] || 0) * 3600 + Number(m[2] || 0) * 60 + Number(m[3] || 0)) : 0;
-    const host = url.hostname.replace(/^www\.|^m\./, "");
+    const inicio = m ? Number(m[1] || 0) * 3600 + Number(m[2] || 0) * 60 + Number(m[3] || 0) : 0;
+    const host = url.hostname.replace(/^www\.|^m\.|^music\./, "");
     let id = null;
+    let lista = null;
     if (host === "youtu.be") id = valido(url.pathname.slice(1, 12));
     else if (host.endsWith("youtube.com") || host.endsWith("youtube-nocookie.com")) {
       id = valido(url.searchParams.get("v")) || valido((/\/(?:shorts|embed|live|v)\/([\w-]{11})/.exec(url.pathname) || [])[1]);
-    }
-    return id ? { id, inicio } : null;
+    } else return null;
+    lista = listaValida(url.searchParams.get("list"));
+    return id || lista ? { id, lista, inicio } : null;
+  }
+
+  // Lê os vídeos de uma playlist com um player do YouTube escondido (não precisa de chave de API)
+  async function videosDaPlaylist(lista) {
+    await carregarApiYt();
+    return new Promise((resolver, rejeitar) => {
+      const caixa = document.createElement("div");
+      caixa.style.cssText = "position:fixed;left:-9999px;top:0;width:200px;height:120px;";
+      const alvo = document.createElement("div");
+      caixa.append(alvo);
+      document.body.append(caixa);
+      let pronto = false;
+      let aux = null;
+      let intervalo = null;
+      let limite = null;
+      const terminar = (ids, erro) => {
+        if (pronto) return;
+        pronto = true;
+        clearInterval(intervalo);
+        clearTimeout(limite);
+        try { aux?.destroy(); } catch {}
+        caixa.remove();
+        if (erro) rejeitar(erro);
+        else resolver(ids);
+      };
+      const tentar = () => {
+        const ids = aux?.getPlaylist?.();
+        if (Array.isArray(ids) && ids.length) terminar(ids.filter((x) => /^[\w-]{11}$/.test(x)));
+      };
+      aux = new YT.Player(alvo, {
+        width: 200,
+        height: 120,
+        playerVars: { listType: "playlist", list: lista, autoplay: 0, mute: 1 },
+        events: { onReady: tentar, onStateChange: tentar, onError: () => terminar(null, new Error("playlist")) },
+      });
+      intervalo = setInterval(tentar, 400);
+      limite = setTimeout(() => terminar(null, new Error("tempo")), 12_000);
+    });
   }
 
   async function garantirPlayer(videoId) {
@@ -248,21 +296,31 @@
 
   async function aplicarYtRemoto(estado, entrando) {
     if (!estado?.videoId) return;
-    ref = { videoId: estado.videoId, tocando: estado.tocando, pos: estado.posicao, em: performance.now() };
-    if (!entrando && estado.por) $("#yt-status").textContent = `${estado.por} ${estado.tocando ? "deu play" : "pausou"}.`;
+    const trocou = estado.itemId !== ref.itemId;
+    ref = { videoId: estado.videoId, itemId: estado.itemId, tocando: estado.tocando, pos: estado.posicao, em: performance.now() };
+    const status = $("#yt-status");
+    if (estado.fimDaFila) status.textContent = "A fila acabou. Adicione mais vídeos para continuar.";
+    else if (!entrando && trocou) status.textContent = estado.por ? `${estado.por} trocou o vídeo.` : "Próximo vídeo da fila.";
+    else if (!entrando && estado.por) status.textContent = `${estado.por} ${estado.tocando ? "deu play" : "pausou"}.`;
     await garantirPlayer(estado.videoId);
     sincronizarPlayer(true);
   }
 
-  function enviarYt(tocando, tempo, videoId = ref.videoId) {
+  function enviarYt(tocando, tempo) {
+    const { videoId } = ref;
     if (!socket || !videoId) return;
-    ref = { videoId, tocando, pos: tempo, em: performance.now() };
+    ref = { ...ref, tocando, pos: tempo, em: performance.now() };
     ultimaAmostra = null;
     socket.emit("yt:atualizar", { videoId, tocando, tempo });
     $("#yt-status").textContent = `Você ${tocando ? "deu play" : "pausou"}. Vale para todos.`;
+    desenharFila();
   }
 
   function aoMudarEstadoYt(e) {
+    if (e.data === YT.PlayerState.ENDED) {
+      if (ref.itemId && ref.tocando) socket?.emit("yt:terminou", { itemId: ref.itemId });
+      return;
+    }
     if (performance.now() < silencioAte) return;
     const t = player.getCurrentTime();
     if (e.data === YT.PlayerState.PLAYING) {
@@ -307,12 +365,117 @@
   $("#form-yt").addEventListener("submit", async (e) => {
     e.preventDefault();
     if (!socket) return;
-    const achado = extrairIdYoutube($("#link-yt").value);
-    if (!achado) return avisar("Não reconheci esse link. Cola o link de um vídeo do YouTube.");
+    const agora = e.submitter?.dataset.acao !== "fila";
+    const link = extrairLink($("#link-yt").value);
+    if (!link) return avisar("Não reconheci esse link. Cole o link de um vídeo ou de uma playlist do YouTube.");
+
+    let itens = link.id ? [{ videoId: link.id, inicio: link.inicio }] : [];
+    if (link.lista) {
+      const botoes = [...e.currentTarget.querySelectorAll("button")];
+      botoes.forEach((b) => (b.disabled = true));
+      avisar("Carregando a playlist…", 15_000);
+      try {
+        let ids = await videosDaPlaylist(link.lista);
+        // Se o link aponta para um vídeo dentro da playlist, começa por ele
+        const k = link.id ? ids.indexOf(link.id) : -1;
+        if (k > 0) ids = ids.slice(k);
+        itens = ids.map((videoId, i) => ({ videoId, inicio: i === 0 && videoId === link.id ? link.inicio : 0 }));
+        avisar(`${itens.length} vídeos da playlist ${agora ? "na fila, começando agora" : "adicionados à fila"}.`, 3500);
+      } catch {
+        if (!itens.length) {
+          botoes.forEach((b) => (b.disabled = false));
+          return avisar("Não consegui abrir essa playlist. Ela pode ser privada.", 6000);
+        }
+        avisar("Não consegui abrir a playlist; vou usar só esse vídeo.", 5000);
+      }
+      botoes.forEach((b) => (b.disabled = false));
+    } else if (!agora) {
+      avisar("Adicionado à fila.", 2000);
+    }
     $("#link-yt").value = "";
-    enviarYt(true, achado.inicio, achado.id);
-    await garantirPlayer(achado.id);
-    sincronizarPlayer(true);
+    socket.emit("fila:adicionar", { itens, agora });
+  });
+
+  // ---------------- Fila (capa, título e canal, como no YouTube) ----------------
+  const capa = (videoId) => `https://i.ytimg.com/vi/${videoId}/mqdefault.jpg`;
+
+  function botaoAcao(texto, titulo, classe, acao) {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.textContent = texto;
+    b.title = titulo;
+    b.setAttribute("aria-label", titulo);
+    if (classe) b.className = classe;
+    b.addEventListener("click", acao);
+    return b;
+  }
+
+  function itemDaFila(item, { atual = false, numero = 0, ultimo = false } = {}) {
+    const li = document.createElement(atual ? "div" : "li");
+    li.className = atual ? "fila-item atual" : "fila-item";
+
+    const caixa = document.createElement("div");
+    caixa.className = "capa-caixa";
+    const img = document.createElement("img");
+    img.src = capa(item.videoId);
+    img.alt = "";
+    img.loading = "lazy";
+    caixa.append(img);
+    const selo = document.createElement("span");
+    selo.className = atual ? "tocando" : "numero";
+    selo.textContent = atual ? (ref.tocando ? "TOCANDO" : "PAUSADO") : String(numero);
+    caixa.append(selo);
+
+    const info = document.createElement("div");
+    info.className = "fila-info";
+    const titulo = document.createElement("div");
+    titulo.className = "fila-titulo";
+    titulo.textContent = item.titulo || "Carregando título…";
+    titulo.title = item.titulo || "";
+    const canal = document.createElement("div");
+    canal.className = "fila-canal";
+    canal.textContent = [item.canal, item.por && `por ${item.por}`].filter(Boolean).join(" · ");
+    info.append(titulo, canal);
+    li.append(caixa, info);
+
+    if (!atual) {
+      const acoes = document.createElement("div");
+      acoes.className = "fila-acoes";
+      acoes.append(botaoAcao("▶", "Tocar agora", "", () => socket.emit("fila:tocar", { itemId: item.id })));
+      if (numero > 1) acoes.append(botaoAcao("↑", "Subir", "", () => socket.emit("fila:mover", { itemId: item.id, direcao: -1 })));
+      if (!ultimo) acoes.append(botaoAcao("↓", "Descer", "", () => socket.emit("fila:mover", { itemId: item.id, direcao: 1 })));
+      acoes.append(botaoAcao("✕", "Tirar da fila", "remover", () => socket.emit("fila:remover", { itemId: item.id })));
+      li.append(acoes);
+    }
+    return li;
+  }
+
+  let ultimaFila = { atual: null, proximos: [] };
+
+  function desenharFila(fila) {
+    if (fila) ultimaFila = fila;
+    const { atual, proximos } = ultimaFila;
+    const caixaAtual = $("#fila-atual");
+    caixaAtual.replaceChildren();
+    if (atual) caixaAtual.append(itemDaFila(atual, { atual: true }));
+    else {
+      const p = document.createElement("p");
+      p.className = "dica fila-nada";
+      p.textContent = "Nada tocando ainda.";
+      caixaAtual.append(p);
+    }
+    $("#btn-pular").disabled = !atual;
+
+    const lista = $("#fila-lista");
+    lista.replaceChildren(...proximos.map((item, i) => itemDaFila(item, { numero: i + 1, ultimo: i === proximos.length - 1 })));
+    $("#fila-contagem").textContent = proximos.length;
+    $("#fila-vazia").hidden = proximos.length > 0;
+    $("#btn-limpar").hidden = proximos.length === 0;
+  }
+
+  $("#btn-pular").addEventListener("click", () => socket?.emit("fila:pular"));
+  $("#btn-limpar").addEventListener("click", () => {
+    if (confirm("Tirar todos os vídeos da fila?")) socket?.emit("fila:limpar");
   });
 
   // ---------------- Transmissão de tela (WebRTC) ----------------

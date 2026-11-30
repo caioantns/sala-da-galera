@@ -24,15 +24,16 @@
 
         <section id="painel-youtube">
           <form class="barra" id="form-yt">
-            <input class="campo" id="link-yt" placeholder="Cole o link do YouTube (vídeo, shorts ou youtu.be)" autocomplete="off">
-            <button class="botao primario" type="submit">Tocar para todos</button>
+            <input class="campo" id="link-yt" placeholder="Cole o link de um vídeo ou de uma playlist do YouTube" autocomplete="off">
+            <button class="botao primario" type="submit" data-acao="agora">Tocar agora</button>
+            <button class="botao" type="submit" data-acao="fila">Adicionar à fila</button>
           </form>
           <div class="tela-video">
             <div id="yt-player"></div>
             <button class="btn-tela-cheia" type="button" title="Tela cheia" aria-label="Tela cheia"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H5a2 2 0 0 0-2 2v3M21 8V5a2 2 0 0 0-2-2h-3M3 16v3a2 2 0 0 0 2 2h3M16 21h3a2 2 0 0 0 2-2v-3"/></svg></button>
             <div class="vazio" id="yt-vazio"><div><strong>Nenhum vídeo ainda</strong>Cole um link acima e ele toca para todo mundo, sincronizado.</div></div>
           </div>
-          <p class="dica" id="yt-status">Play, pause e pulos no vídeo valem para todos.</p>
+          <p class="dica" id="yt-status">Play, pause e pulos no vídeo valem para todos. Quando um vídeo acaba, o próximo da fila começa sozinho.</p>
         </section>
 
         <section id="painel-tela" hidden>
@@ -58,6 +59,19 @@
       </main>
 
       <aside class="lateral">
+        <div class="cartao fila" id="fila">
+          <div class="fila-topo">
+            <h3>Tocando agora</h3>
+            <button class="botao pequeno" id="btn-pular" disabled>Pular</button>
+          </div>
+          <div id="fila-atual"><p class="dica fila-nada">Nada tocando ainda.</p></div>
+          <div class="fila-topo fila-topo-seguir">
+            <h3>A seguir (<span id="fila-contagem">0</span>)</h3>
+            <button class="botao pequeno" id="btn-limpar" hidden>Limpar</button>
+          </div>
+          <ol class="fila-lista" id="fila-lista"></ol>
+          <p class="dica fila-nada" id="fila-vazia">Cole um link e clique em “Adicionar à fila”. Playlists entram inteiras.</p>
+        </div>
         <div class="cartao">
           <h3>Na sala (<span id="contagem">0</span>)</h3>
           <ul class="pessoas" id="pessoas"></ul>

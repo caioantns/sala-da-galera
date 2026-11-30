@@ -8,7 +8,7 @@ O vídeo nunca passa pelo Discord. A sala é um site próprio (Express + Socket.
 
 | Modo | O que acontece |
 | --- | --- |
-| YouTube junto | Cada um toca o vídeo no próprio navegador. Play, pause e pulos de qualquer pessoa valem para todos, e quem entra no meio cai no ponto certo. |
+| YouTube junto | Cada um toca o vídeo no próprio navegador. Play, pause e pulos de qualquer pessoa valem para todos, e quem entra no meio cai no ponto certo. Tem fila com capa, título e canal: cole vídeos ou playlists inteiras, e o próximo começa sozinho quando um acaba. |
 | Tela | Uma pessoa transmite uma aba ou janela (Chrome/Edge no PC). O servidor só faz a sinalização; o vídeo vai direto (P2P) para cada espectador. |
 
 ## Rodar localmente
