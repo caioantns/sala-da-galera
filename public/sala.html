@@ -8,9 +8,11 @@
   <link rel="stylesheet" href="/estilo.css">
 </head>
 <body>
+  <div class="ceu" aria-hidden="true"></div>
   <div class="sala">
     <header class="topo">
-      <div class="marca"><span class="ponto-vivo"></span><span>SG<span class="verde">Stars</span></span></div>
+      <a class="marca" href="/" title="SGStars Transmition"><span class="ponto-vivo"></span>SGStars <small>Transmition</small></a>
+      <span class="separador" aria-hidden="true"></span>
       <div class="titulo" id="titulo">Carregando…</div>
       <button class="botao pequeno" id="copiar">Copiar link</button>
     </header>
@@ -28,16 +30,19 @@
             <button class="botao primario" type="submit" data-acao="agora">Tocar agora</button>
             <button class="botao" type="submit" data-acao="fila">Adicionar à fila</button>
           </form>
-          <div class="tela-video">
-            <div id="yt-player"></div>
-            <div class="vazio" id="yt-vazio"><div><strong>Nenhum vídeo ainda</strong>Cole um link acima e ele toca para todo mundo, sincronizado.</div></div>
+          <div class="palco">
+            <div class="ambiente" id="ambiente-yt" aria-hidden="true"></div>
+            <div class="tela-video">
+              <div id="yt-player"></div>
+              <div class="vazio" id="yt-vazio"><div><strong>Nada tocando ainda</strong>Cole um link de vídeo ou playlist acima.<br>Ele toca para todo mundo, no mesmo segundo.</div></div>
+            </div>
           </div>
           <p class="dica" id="yt-status">Play, pause e pulos no vídeo valem para todos. Quando um vídeo acaba, o próximo da fila começa sozinho.</p>
         </section>
 
         <section id="painel-tela" hidden>
           <div class="barra">
-            <select class="campo" id="qualidade" title="Qualidade da transmissão" style="width:auto;flex:0 0 auto">
+            <select class="campo" id="qualidade" title="Qualidade da transmissão">
               <option value="1080">1080p · 30 fps (recomendado)</option>
               <option value="720">720p · 60 fps (mais fluido)</option>
               <option value="1440">1440p · 30 fps (internet muito boa)</option>
@@ -47,10 +52,13 @@
             <button class="botao" id="btn-som" hidden>Ativar som</button>
             <span class="status" id="tela-status"></span>
           </div>
+          <div class="palco">
+          <div class="ambiente" aria-hidden="true"></div>
           <div class="tela-video">
             <video id="video-tela" autoplay playsinline></video>
             <button class="btn-tela-cheia" type="button" title="Tela cheia" aria-label="Tela cheia"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H5a2 2 0 0 0-2 2v3M21 8V5a2 2 0 0 0-2-2h-3M3 16v3a2 2 0 0 0 2 2h3M16 21h3a2 2 0 0 0 2-2v-3"/></svg></button>
             <div class="vazio" id="tela-vazio"><div><strong>Ninguém transmitindo</strong>Clique em “Transmitir minha tela” e escolha uma aba ou janela.</div></div>
+          </div>
           </div>
           <p class="dica" id="tela-stats"></p>
           <p class="dica">Para mandar o som, escolha uma <b>aba do Chrome</b> e marque “Compartilhar áudio da aba”. Transmitir funciona no Chrome ou no Edge do computador; no celular dá para assistir.</p>
@@ -65,14 +73,14 @@
           </div>
           <div id="fila-atual"><p class="dica fila-nada">Nada tocando ainda.</p></div>
           <div class="fila-topo fila-topo-seguir">
-            <h3>A seguir (<span id="fila-contagem">0</span>)</h3>
+            <h3>A seguir <span class="conta">(<span id="fila-contagem">0</span>)</span></h3>
             <button class="botao pequeno" id="btn-limpar" hidden>Limpar</button>
           </div>
           <ol class="fila-lista" id="fila-lista"></ol>
           <p class="dica fila-nada" id="fila-vazia">Cole um link e clique em “Adicionar à fila”. Playlists entram inteiras.</p>
         </div>
         <div class="cartao">
-          <h3>Na sala (<span id="contagem">0</span>)</h3>
+          <h3>Na sala <span class="conta">(<span id="contagem">0</span>)</span></h3>
           <ul class="pessoas" id="pessoas"></ul>
         </div>
         <div class="cartao">
@@ -89,11 +97,12 @@
 
   <div class="sobre" id="entrar">
     <form class="cartao" id="form-entrar">
+      <p class="convite"><span class="ponto-vivo"></span>Te chamaram para uma live</p>
       <h2 id="entrar-titulo">Entrar na sala</h2>
       <p>Seu nome aparece para a galera. Entrar também libera o som do vídeo no navegador.</p>
       <label class="rotulo" for="nome">Seu nome</label>
       <input class="campo" id="nome" maxlength="24" required>
-      <div style="margin-top:16px"><button class="botao primario" type="submit" style="width:100%">Entrar</button></div>
+      <div style="margin-top:18px"><button class="botao primario" type="submit" style="width:100%">Entrar na sala</button></div>
     </form>
   </div>
 

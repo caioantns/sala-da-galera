@@ -3,7 +3,7 @@
 
   const $ = (s) => document.querySelector(s);
   const salaId = location.pathname.split("/").filter(Boolean)[1] || "";
-  const CORES = ["#7c8cff", "#3ecf8e", "#ffb84d", "#ff7ab6", "#4dd0ff", "#c48cff", "#ff8a4d", "#a3e635"];
+  const CORES = ["#3cff8f", "#9dffc8", "#c6f36b", "#5fe3c0", "#f2e86d", "#7fd4ff", "#ffb86b", "#e0a8ff"];
 
   let socket = null;
   let eu = null;
@@ -45,7 +45,7 @@
     const sala = await r.json();
     $("#titulo").textContent = sala.titulo;
     document.title = `${sala.titulo} · SGStars Transmition`;
-    $("#entrar-titulo").textContent = `Entrar em “${sala.titulo}”`;
+    $("#entrar-titulo").textContent = sala.titulo;
     $("#nome").value = localStorage.getItem("nome") || "";
     $("#nome").focus();
     fetch("/api/ice").then((x) => x.json()).then((d) => (iceServers = d.iceServers)).catch(() => {});
@@ -440,7 +440,7 @@
     caixa.append(img);
     const selo = document.createElement("span");
     selo.className = atual ? "tocando" : "numero";
-    selo.textContent = atual ? (ref.tocando ? "TOCANDO" : "PAUSADO") : String(numero);
+    selo.textContent = atual ? (ref.tocando ? "Tocando" : "Pausado") : String(numero);
     caixa.append(selo);
 
     const info = document.createElement("div");
@@ -451,8 +451,11 @@
     titulo.title = item.titulo || "";
     const canal = document.createElement("div");
     canal.className = "fila-canal";
-    canal.textContent = [item.canal, item.por && `por ${item.por}`].filter(Boolean).join(" · ");
-    info.append(titulo, canal);
+    canal.textContent = item.canal || "";
+    const por = document.createElement("div");
+    por.className = "fila-por";
+    por.textContent = item.por ? `Adicionado por ${item.por}` : "";
+    info.append(titulo, canal, por);
     li.append(caixa, info);
 
     if (!atual) {
@@ -472,6 +475,7 @@
   function desenharFila(fila) {
     if (fila) ultimaFila = fila;
     const { atual, proximos } = ultimaFila;
+    $("#ambiente-yt").style.setProperty("--capa-atual", atual ? `url("https://i.ytimg.com/vi/${atual.videoId}/hqdefault.jpg")` : "");
     const caixaAtual = $("#fila-atual");
     caixaAtual.replaceChildren();
     if (atual) caixaAtual.append(itemDaFila(atual, { atual: true }));

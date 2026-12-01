@@ -8,50 +8,54 @@
   <link rel="stylesheet" href="/estilo.css">
 </head>
 <body>
+  <div class="ceu" aria-hidden="true"></div>
+
+  <header class="barra-topo">
+    <a class="marca" href="/"><span class="ponto-vivo"></span>SGStars <small>Transmition</small></a>
+    <span class="discord">Voz no Discord, vídeo aqui</span>
+  </header>
+
   <main class="inicio">
-    <div class="marca"><span class="ponto-vivo"></span><span>SG<span class="verde">Stars</span> Transmition</span></div>
-    <h1>YouTube junto ou a tela de alguém, com a voz no Discord.</h1>
-    <p class="sub">Abra uma sala, mande o link para a galera e assistam juntos. O play, o pause e os pulos no vídeo valem para todo mundo.</p>
+    <section class="palco-inicio">
+      <div class="sinal" aria-hidden="true"><span></span><span></span><span></span></div>
+      <h1 class="logo" aria-label="SGStars Transmition">
+        <span class="logo-sg" aria-hidden="true">SGSTARS</span>
+        <span class="logo-sub" aria-hidden="true">Transmition</span>
+      </h1>
+      <p class="sub">YouTube sincronizado ou a tela de alguém, com a galera conversando na call.</p>
+    </section>
 
-    <div class="grade-inicio">
-      <section class="cartao">
-        <h2>Abrir uma sala</h2>
-        <form id="form-criar">
-          <div>
-            <label class="rotulo" for="titulo">Nome da live</label>
-            <input class="campo" id="titulo" maxlength="80" placeholder="Ex.: Sessão de trailer">
-          </div>
-          <div>
-            <label class="rotulo" for="nome">Seu nome</label>
-            <input class="campo" id="nome" maxlength="24" placeholder="Como a galera te chama" required>
-          </div>
-          <div>
-            <label class="rotulo" for="modo">Começar com</label>
-            <select class="campo" id="modo">
-              <option value="youtube">YouTube junto (sincronizado)</option>
-              <option value="tela">Transmitir minha tela</option>
-            </select>
-          </div>
-          <div id="bloco-chave" hidden>
-            <label class="rotulo" for="chave">Chave para criar salas</label>
-            <input class="campo" id="chave" type="password" autocomplete="off">
-          </div>
-          <button class="botao primario" type="submit">Abrir sala</button>
-        </form>
-        <p class="nota">No Discord, o comando <code>/live abrir</code> faz a mesma coisa e já posta o link no canal.</p>
-      </section>
+    <section class="console" aria-label="Abrir uma sala">
+      <form id="form-criar" class="console-form">
+        <div class="campo-caixa">
+          <label class="rotulo" for="titulo">Nome da live</label>
+          <input class="campo" id="titulo" maxlength="80" placeholder="Sessão de sexta">
+        </div>
+        <div class="campo-caixa">
+          <label class="rotulo" for="nome">Seu nome</label>
+          <input class="campo" id="nome" maxlength="24" placeholder="Como a galera te chama" required>
+        </div>
+        <div class="campo-caixa">
+          <label class="rotulo" for="modo">Começar com</label>
+          <select class="campo" id="modo">
+            <option value="youtube">YouTube junto</option>
+            <option value="tela">Minha tela</option>
+          </select>
+        </div>
+        <button class="botao primario" type="submit">Abrir sala</button>
+        <div class="campo-caixa console-chave" id="bloco-chave" hidden>
+          <label class="rotulo" for="chave">Chave para criar salas</label>
+          <input class="campo" id="chave" type="password" autocomplete="off">
+        </div>
+      </form>
+    </section>
+    <p class="nota">No Discord, <code>/live abrir</code> faz o mesmo e já posta o link no canal.</p>
 
-      <section class="cartao">
-        <h2>Como funciona</h2>
-        <ol class="passos">
-          <li><b>Abra a sala</b> aqui ou com <code>/live abrir</code> no Discord.</li>
-          <li><b>Mande o link</b>. Só quem tem o link entra.</li>
-          <li><b>YouTube junto:</b> cole o link do vídeo e ele toca para todos, sincronizado.</li>
-          <li><b>Tela:</b> transmita uma aba ou janela direto do Chrome ou do Edge no PC.</li>
-          <li><b>A conversa continua na call do Discord.</b> Use fone para não dar eco.</li>
-        </ol>
-      </section>
-    </div>
+    <ol class="passos">
+      <li><b>Abra a sala</b>Aqui ou com <code>/live abrir</code> no servidor.</li>
+      <li><b>Mande o link</b>Só quem tem o link entra. Nada fica listado em lugar nenhum.</li>
+      <li><b>Assistam juntos</b>Play, pause e fila valem para todos. A conversa continua na call.</li>
+    </ol>
   </main>
 
   <div class="aviso" id="aviso" hidden></div>
