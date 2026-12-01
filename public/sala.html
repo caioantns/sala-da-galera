@@ -14,6 +14,11 @@
       <a class="marca" href="/" title="SGStars Transmition"><span class="ponto-vivo"></span>SGStars <small>Transmition</small></a>
       <span class="separador" aria-hidden="true"></span>
       <div class="titulo" id="titulo">Carregando…</div>
+      <div class="eu" id="eu" hidden>
+        <img id="eu-avatar" alt="">
+        <span id="eu-nome"></span>
+        <a id="eu-sair" href="/auth/sair">Sair</a>
+      </div>
       <button class="botao pequeno" id="copiar">Copiar link</button>
     </header>
 
@@ -99,10 +104,16 @@
     <form class="cartao" id="form-entrar">
       <p class="convite"><span class="ponto-vivo"></span>Te chamaram para uma live</p>
       <h2 id="entrar-titulo">Entrar na sala</h2>
-      <p>Seu nome aparece para a galera. Entrar também libera o som do vídeo no navegador.</p>
-      <label class="rotulo" for="nome">Seu nome</label>
-      <input class="campo" id="nome" maxlength="24" required>
-      <div style="margin-top:18px"><button class="botao primario" type="submit" style="width:100%">Entrar na sala</button></div>
+      <p id="entrar-texto">Seu nome aparece para a galera. Entrar também libera o som do vídeo no navegador.</p>
+      <div id="entrar-nome">
+        <label class="rotulo" for="nome">Seu nome</label>
+        <input class="campo" id="nome" maxlength="24" required>
+        <div style="margin-top:18px"><button class="botao primario largo" type="submit">Entrar na sala</button></div>
+      </div>
+      <div id="entrar-discord" hidden>
+        <a class="botao primario largo" id="btn-discord" href="/auth/discord">Entrar com Discord</a>
+        <p class="dica">Só o seu nome e o seu avatar do Discord aparecem na sala.</p>
+      </div>
     </form>
   </div>
 
@@ -113,6 +124,8 @@
       <a class="botao" href="/">Abrir outra sala</a>
     </div>
   </div>
+
+  <button class="som-travado" id="som-travado" type="button" hidden><span class="ponto-vivo"></span>Clique em qualquer lugar para liberar o som</button>
 
   <div class="aviso" id="aviso" hidden></div>
 

@@ -10,6 +10,7 @@
   let iceServers = [{ urls: "stun:stun.l.google.com:19302" }];
   let modoAtual = "youtube";
   let encerrada = false;
+  let loginAtivo = false;
 
   // ---------------- utilidades ----------------
   function avisar(texto, ms = 4500) {
@@ -46,10 +47,58 @@
     $("#titulo").textContent = sala.titulo;
     document.title = `${sala.titulo} · SGStars Transmition`;
     $("#entrar-titulo").textContent = sala.titulo;
-    $("#nome").value = localStorage.getItem("nome") || "";
-    $("#nome").focus();
     fetch("/api/ice").then((x) => x.json()).then((d) => (iceServers = d.iceServers)).catch(() => {});
+
+    const [config, usuario] = await Promise.all([
+      fetch("/api/config").then((x) => x.json()).catch(() => ({})),
+      fetch("/api/eu").then((x) => (x.ok ? x.json() : null)).catch(() => null),
+    ]);
+    loginAtivo = Boolean(config.login);
+    const erroLogin = new URLSearchParams(location.search).get("login");
+    if (erroLogin) history.replaceState(null, "", location.pathname);
+
+    if (!loginAtivo) {
+      $("#nome").value = localStorage.getItem("nome") || "";
+      $("#nome").focus();
+      return;
+    }
+
+    $("#entrar-nome").hidden = true;
+    $("#nome").required = false;
+    if (usuario) {
+      // Já logado: entra direto, com o nome e o avatar do Discord
+      mostrarEu(usuario);
+      $("#entrar").hidden = true;
+      if (!navigator.userActivation?.hasBeenActive) $("#som-travado").hidden = false;
+      conectar(usuario.nome);
+    } else {
+      $("#entrar-discord").hidden = false;
+      $("#entrar-texto").textContent = "Entre com a sua conta do Discord. A galera vai ver seu nome e seu avatar.";
+      $("#btn-discord").href = `/auth/discord?volta=${encodeURIComponent(location.pathname)}`;
+      if (erroLogin === "erro") avisar("Não deu para entrar com o Discord. Tente de novo.", 6000);
+    }
   }
+
+  function mostrarEu(usuario) {
+    $("#eu").hidden = false;
+    $("#eu-avatar").src = usuario.avatar;
+    $("#eu-nome").textContent = usuario.nome;
+    $("#eu-sair").href = `/auth/sair?volta=${encodeURIComponent(location.pathname)}`;
+  }
+
+  // O navegador só deixa tocar com som depois de um clique na página
+  function liberarSom() {
+    $("#som-travado").hidden = true;
+    try {
+      if (ref.tocando && playerPronto) sincronizarPlayer(false);
+      if (video.srcObject && video.muted && transmissorId && transmissorId !== eu) {
+        video.muted = false;
+        video.play().catch(() => {});
+        $("#btn-som").hidden = true;
+      }
+    } catch {}
+  }
+  for (const evento of ["pointerdown", "keydown"]) document.addEventListener(evento, liberarSom, { once: true, capture: true });
 
   $("#form-entrar").addEventListener("submit", (e) => {
     e.preventDefault();
@@ -64,6 +113,10 @@
 
     socket.on("connect", () => {
       socket.emit("entrar", { salaId, nome }, (resp) => {
+        if (resp?.erro === "login") {
+          location.href = `/auth/discord?volta=${encodeURIComponent(location.pathname)}`;
+          return;
+        }
         if (resp?.erro) return mostrarEncerrada(resp.erro.toLowerCase());
         eu = resp.voce;
         $("#entrar").hidden = true;
@@ -140,10 +193,21 @@
     $("#contagem").textContent = participantes.length;
     for (const p of participantes) {
       const li = document.createElement("li");
-      const av = document.createElement("span");
-      av.className = "avatar";
-      av.style.background = corDe(p.nome);
-      av.textContent = p.nome.slice(0, 1).toUpperCase();
+      const inicial = () => {
+        const span = document.createElement("span");
+        span.className = "avatar";
+        span.style.background = corDe(p.nome);
+        span.textContent = p.nome.slice(0, 1).toUpperCase();
+        return span;
+      };
+      let av = inicial();
+      if (p.avatar) {
+        av = document.createElement("img");
+        av.className = "avatar";
+        av.alt = "";
+        av.src = p.avatar;
+        av.addEventListener("error", () => av.replaceWith(inicial()), { once: true });
+      }
       const nome = document.createElement("span");
       nome.textContent = p.id === eu ? `${p.nome} (você)` : p.nome;
       li.append(av, nome);
@@ -454,7 +518,14 @@
     canal.textContent = item.canal || "";
     const por = document.createElement("div");
     por.className = "fila-por";
-    por.textContent = item.por ? `Adicionado por ${item.por}` : "";
+    if (item.porAvatar) {
+      const mini = document.createElement("img");
+      mini.className = "mini-avatar";
+      mini.alt = "";
+      mini.src = item.porAvatar;
+      por.append(mini);
+    }
+    if (item.por) por.append(`Adicionado por ${item.por}`);
     info.append(titulo, canal, por);
     li.append(caixa, info);
 

@@ -20,6 +20,7 @@ import {
 } from "./salas.js";
 import { iniciarBot } from "./bot.js";
 import { buscarInfo, infoEmCache } from "./titulos.js";
+import { configurarLogin, usuarioDoCookie, loginAtivo } from "./login.js";
 
 const PORTA = Number(process.env.PORT) || 3000;
 const URL_BASE = (
@@ -37,17 +38,21 @@ app.disable("x-powered-by");
 app.use(express.json({ limit: "10kb" }));
 app.use(express.static(pastaPublica, { index: false }));
 
+configurarLogin(app, URL_BASE);
+
 app.get("/", (_req, res) => res.sendFile(path.join(pastaPublica, "index.html")));
 app.get("/sala/:id", (_req, res) => res.sendFile(path.join(pastaPublica, "sala.html")));
 app.get("/health", (_req, res) => res.json({ ok: true }));
 
-app.get("/api/config", (_req, res) => res.json({ precisaChave: Boolean(CHAVE_CRIAR) }));
+app.get("/api/config", (_req, res) => res.json({ precisaChave: Boolean(CHAVE_CRIAR), login: loginAtivo }));
 
 app.post("/api/salas", (req, res) => {
   if (CHAVE_CRIAR && req.body?.chave !== CHAVE_CRIAR) {
     return res.status(401).json({ erro: "Chave inválida" });
   }
-  const sala = criarSala({ titulo: req.body?.titulo, modo: req.body?.modo, anfitriao: req.body?.nome });
+  const usuario = usuarioDoCookie(req.headers.cookie);
+  if (loginAtivo && !usuario) return res.status(401).json({ erro: "Entre com o Discord para abrir uma sala" });
+  const sala = criarSala({ titulo: req.body?.titulo, modo: req.body?.modo, anfitriao: usuario?.nome ?? req.body?.nome });
   res.status(201).json({ id: sala.id, link: linkDaSala(sala.id) });
 });
 
@@ -149,10 +154,13 @@ io.on("connection", (socket) => {
     if (typeof responder !== "function") return;
     const sala = pegarSala(dados?.salaId);
     if (!sala) return responder({ erro: "Sala não encontrada ou já encerrada" });
-    const nome = limparTexto(dados?.nome, 24) || "Visitante";
-    socket.data = { salaId: sala.id, nome };
+    const usuario = usuarioDoCookie(socket.handshake.headers.cookie);
+    if (loginAtivo && !usuario) return responder({ erro: "login" });
+    const nome = usuario?.nome || limparTexto(dados?.nome, 24) || "Visitante";
+    const avatar = usuario?.avatar ?? null;
+    socket.data = { salaId: sala.id, nome, avatar };
     socket.join(sala.id);
-    sala.participantes.set(socket.id, { id: socket.id, nome });
+    sala.participantes.set(socket.id, { id: socket.id, nome, avatar, discordId: usuario?.discordId ?? null });
     sala.vaziaDesde = null;
     responder({ voce: socket.id, sala: salaPublica(sala) });
     emitirPresenca(sala);
@@ -187,6 +195,7 @@ io.on("connection", (socket) => {
         const inicio = Number.isFinite(i.inicio) && i.inicio > 0 ? Math.min(i.inicio, 86_400) : 0;
         const item = novoItem(i.videoId, nome, inicio);
         Object.assign(item, infoEmCache(i.videoId));
+        item.porAvatar = socket.data.avatar ?? null;
         return item;
       });
     if (!itens.length) return;

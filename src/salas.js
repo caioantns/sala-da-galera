@@ -87,7 +87,7 @@ export function novoItem(videoId, por, inicio = 0) {
 }
 
 export function filaPublica(sala) {
-  const semInicio = ({ id, videoId, titulo, canal, por }) => ({ id, videoId, titulo, canal, por });
+  const semInicio = ({ id, videoId, titulo, canal, por, porAvatar }) => ({ id, videoId, titulo, canal, por, porAvatar });
   return { atual: sala.atual ? semInicio(sala.atual) : null, proximos: sala.fila.map(semInicio) };
 }
 

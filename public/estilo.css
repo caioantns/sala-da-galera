@@ -189,6 +189,7 @@ button, input, select { font: inherit; color: inherit; }
   cursor: pointer;
   font-weight: 600;
   white-space: nowrap;
+  text-decoration: none;
   transition: background 0.15s, border-color 0.15s, color 0.15s, box-shadow 0.2s;
 }
 .botao:hover { border-color: #2a5a3e; background: #12271b; }
@@ -461,9 +462,26 @@ select.campo { appearance: none; padding-right: 38px; background-image: linear-g
 .tela-video:fullscreen { aspect-ratio: auto; width: 100vw; height: 100vh; border-radius: 0; box-shadow: none; }
 .tela-video:-webkit-full-screen { aspect-ratio: auto; width: 100vw; height: 100vh; border-radius: 0; box-shadow: none; }
 
+/* ---------- Login com Discord ---------- */
+.eu { display: inline-flex; align-items: center; gap: 9px; font-size: 14px; font-weight: 600; white-space: nowrap; }
+.eu img { width: 30px; height: 30px; border-radius: 50%; object-fit: cover; box-shadow: 0 0 0 2px var(--breu), 0 0 0 3px var(--musgo); }
+.eu a { color: var(--cinza); font-weight: 500; font-size: 13px; text-decoration: none; margin-left: 4px; }
+.eu a:hover { color: var(--nevoa); text-decoration: underline; }
+img.avatar { object-fit: cover; background: var(--mata-2); }
+.mini-avatar { width: 16px; height: 16px; border-radius: 50%; object-fit: cover; vertical-align: -3px; margin-right: 6px; }
+.botao.largo { width: 100%; }
+.console-form.sem-nome { grid-template-columns: 1.6fr 1fr auto; }
+.som-travado {
+  position: fixed; left: 50%; top: 84px; transform: translateX(-50%); z-index: 15;
+  display: inline-flex; align-items: center; gap: 10px;
+  padding: 10px 18px; border-radius: 999px; cursor: pointer;
+  border: 1px solid rgba(60, 255, 143, 0.5); background: rgba(2, 8, 5, 0.9); color: var(--nevoa);
+  font-weight: 600; box-shadow: 0 16px 40px -14px rgba(60, 255, 143, 0.6);
+}
+
 /* ---------- Telas menores ---------- */
 @media (max-width: 960px) {
-  .console-form { grid-template-columns: 1fr 1fr; }
+  .console-form, .console-form.sem-nome { grid-template-columns: 1fr 1fr; }
   .console-form .botao.primario { grid-column: 1 / -1; min-height: 54px; }
   .corpo { grid-template-columns: 1fr; }
   .fila-lista { max-height: none; }
@@ -473,7 +491,8 @@ select.campo { appearance: none; padding-right: 38px; background-image: linear-g
   .console-form { grid-template-columns: 1fr; }
   .passos { grid-template-columns: 1fr; gap: 26px; margin-top: 48px; }
   .topo { gap: 12px; }
-  .topo .marca small, .topo .separador, .barra-topo .discord { display: none; }
+  .topo .marca small, .topo .separador, .barra-topo .discord, .topo .eu span, .topo .eu a { display: none; }
+  .console-form.sem-nome { grid-template-columns: 1fr; }
   .barra .botao { flex: 1; }
 }
 

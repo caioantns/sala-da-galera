@@ -12,7 +12,12 @@
 
   <header class="barra-topo">
     <a class="marca" href="/"><span class="ponto-vivo"></span>SGStars <small>Transmition</small></a>
-    <span class="discord">Voz no Discord, vídeo aqui</span>
+    <span class="discord" id="frase-topo">Voz no Discord, vídeo aqui</span>
+    <div class="eu" id="eu" hidden>
+      <img id="eu-avatar" alt="">
+      <span id="eu-nome"></span>
+      <a href="/auth/sair">Sair</a>
+    </div>
   </header>
 
   <main class="inicio">
@@ -31,7 +36,7 @@
           <label class="rotulo" for="titulo">Nome da live</label>
           <input class="campo" id="titulo" maxlength="80" placeholder="Sessão de sexta">
         </div>
-        <div class="campo-caixa">
+        <div class="campo-caixa" id="bloco-nome">
           <label class="rotulo" for="nome">Seu nome</label>
           <input class="campo" id="nome" maxlength="24" placeholder="Como a galera te chama" required>
         </div>
@@ -42,7 +47,7 @@
             <option value="tela">Minha tela</option>
           </select>
         </div>
-        <button class="botao primario" type="submit">Abrir sala</button>
+        <button class="botao primario" type="submit" id="btn-abrir">Abrir sala</button>
         <div class="campo-caixa console-chave" id="bloco-chave" hidden>
           <label class="rotulo" for="chave">Chave para criar salas</label>
           <input class="campo" id="chave" type="password" autocomplete="off">
@@ -62,8 +67,33 @@
 
   <script>
     const $ = (s) => document.querySelector(s);
+    let loginAtivo = false;
+    let logado = false;
     $("#nome").value = localStorage.getItem("nome") || "";
-    fetch("/api/config").then((r) => r.json()).then((c) => { $("#bloco-chave").hidden = !c.precisaChave; });
+
+    (async () => {
+      const [config, usuario] = await Promise.all([
+        fetch("/api/config").then((r) => r.json()).catch(() => ({})),
+        fetch("/api/eu").then((r) => (r.ok ? r.json() : null)).catch(() => null),
+      ]);
+      $("#bloco-chave").hidden = !config.precisaChave;
+      loginAtivo = Boolean(config.login);
+      if (!loginAtivo) return;
+      // Com login: o nome vem do Discord
+      $("#bloco-nome").hidden = true;
+      $("#nome").required = false;
+      $("#form-criar").classList.add("sem-nome");
+      if (new URLSearchParams(location.search).get("login")) history.replaceState(null, "", "/");
+      if (usuario) {
+        logado = true;
+        $("#frase-topo").hidden = true;
+        $("#eu").hidden = false;
+        $("#eu-avatar").src = usuario.avatar;
+        $("#eu-nome").textContent = usuario.nome;
+      } else {
+        $("#btn-abrir").textContent = "Entrar com Discord";
+      }
+    })();
 
     function avisar(texto) {
       const el = $("#aviso");
@@ -75,6 +105,10 @@
 
     $("#form-criar").addEventListener("submit", async (e) => {
       e.preventDefault();
+      if (loginAtivo && !logado) {
+        location.href = "/auth/discord?volta=/";
+        return;
+      }
       const nome = $("#nome").value.trim();
       localStorage.setItem("nome", nome);
       const resp = await fetch("/api/salas", {

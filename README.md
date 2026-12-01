@@ -26,6 +26,8 @@ Sem `DISCORD_TOKEN`, roda só o site: abra a página inicial e crie uma sala.
 | Variável | Para quê |
 | --- | --- |
 | `DISCORD_TOKEN` | Token do bot. Sem ele, o bot não liga. |
+| `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET` | Login com Discord (nome e avatar na sala). Sem o secret, a sala pede só o nome. |
+| `SESSION_SECRET` | Texto aleatório com 32+ caracteres que assina o cookie de login. |
 | `GUILD_ID` | ID do servidor. O `/live` aparece na hora (sem isso, até 1 h). |
 | `LIVE_ROLE_ID` | Cargo marcado quando uma live abre (opcional). |
 | `PUBLIC_URL` | Endereço do site. No Railway é automático (`RAILWAY_PUBLIC_DOMAIN`). |
@@ -50,6 +52,10 @@ A sala também fecha sozinha 2 min depois que quem abriu sai da call, após 30 m
 3. Abra a URL gerada e adicione o bot ao servidor.
 
 Nenhuma intent privilegiada é necessária.
+
+### Login com Discord
+
+Na mesma aplicação, aba **OAuth2**: copie o **Client Secret** para `DISCORD_CLIENT_SECRET` e, em **Redirects**, adicione `https://SEU-DOMINIO/auth/discord/callback`. O login usa só o escopo `identify` (nome e avatar).
 
 ## Limites
 
