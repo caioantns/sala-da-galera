@@ -9,6 +9,8 @@ O vídeo nunca passa pelo Discord. A sala é um site próprio (Express + Socket.
 | Modo | O que acontece |
 | --- | --- |
 | YouTube junto | Cada um toca o vídeo no próprio navegador. Play, pause e pulos de qualquer pessoa valem para todos, e quem entra no meio cai no ponto certo. Tem fila com capa, título e canal: cole vídeos ou playlists inteiras, e o próximo começa sozinho quando um acaba. |
+| Busca | Digite o nome da música e escolha entre os resultados (capa, título, canal e duração), com Tocar agora ou + Fila. |
+| Modo cinema | Esconde a lateral e aumenta o vídeo, com uma faixa de tocando/próximo. Esc sai. |
 | Na sala | Reações com emoji por cima do vídeo, histórico com "Voltar" e "Já tocaram", e votação de 15 s para pular (mais de 50% dos votos; sozinho na sala, pula direto). |
 | Tela | Uma pessoa transmite uma aba ou janela (Chrome/Edge no PC). O servidor só faz a sinalização; o vídeo vai direto (P2P) para cada espectador. Cada um ajusta o próprio volume da transmissão. |
 
@@ -28,6 +30,7 @@ Sem `DISCORD_TOKEN`, roda só o site: abra a página inicial e crie uma sala.
 | --- | --- |
 | `DISCORD_TOKEN` | Token do bot. Sem ele, o bot não liga. |
 | `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET` | Login com Discord (nome e avatar na sala). Sem o secret, a sala pede só o nome. |
+| `YOUTUBE_API_KEY` | Chave da YouTube Data API v3 para buscar vídeos pelo nome. Sem ela, só funciona colando link. |
 | `SESSION_SECRET` | Texto aleatório com 32+ caracteres que assina o cookie de login. |
 | `GUILD_ID` | ID do servidor. O `/live` aparece na hora (sem isso, até 1 h). |
 | `LIVE_ROLE_ID` | Cargo marcado quando uma live abre (opcional). |

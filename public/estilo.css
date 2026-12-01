@@ -546,11 +546,54 @@ img.avatar { object-fit: cover; background: var(--mata-2); }
 .volume input[type="range"] { width: 130px; accent-color: var(--sinal); }
 .volume-dica { color: var(--cinza); font-size: 12px; }
 
+/* ---------- Busca de vídeos ---------- */
+.resultados {
+  margin: -4px 0 18px;
+  padding: 16px;
+  border: 1px solid var(--musgo);
+  border-radius: var(--raio-grande);
+  background: linear-gradient(180deg, rgba(13, 29, 20, 0.92), rgba(8, 20, 13, 0.92));
+  backdrop-filter: blur(10px);
+}
+.resultados-topo { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
+.resultados-topo h3 { margin: 0; font-family: var(--fonte-titulo); font-weight: 600; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.resultados-lista { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 14px; max-height: 470px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--musgo) transparent; }
+.resultado { display: grid; gap: 8px; align-content: start; }
+.resultado .capa-caixa { border-radius: 12px; }
+.resultado .duracao { position: absolute; right: 6px; bottom: 6px; background: rgba(2, 8, 5, 0.88); color: var(--nevoa); font-size: 11px; font-weight: 700; padding: 1px 6px; border-radius: 5px; }
+.resultado .fila-titulo { font-size: 13.5px; }
+.resultado-botoes { display: flex; gap: 6px; }
+.resultado-botoes .botao { flex: 1; padding: 7px 10px; font-size: 13px; }
+.resultado-botoes .botao.feito { border-color: var(--sinal); color: var(--sinal); }
+.resultados-msg { color: var(--cinza); margin: 4px 0; }
+.carregando { display: inline-block; width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--musgo); border-top-color: var(--sinal); animation: girar 0.8s linear infinite; vertical-align: -2px; margin-right: 8px; }
+@keyframes girar { to { transform: rotate(360deg); } }
+
+/* ---------- Modo cinema ---------- */
+.linha-abas { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
+.linha-abas .abas { margin-bottom: 0; }
+#btn-cinema[aria-pressed="true"] { background: var(--sinal); border-color: var(--sinal); color: var(--breu); }
+.cinema-info { display: none; }
+.sala.cinema .corpo { grid-template-columns: minmax(0, 1fr); max-width: 1880px; }
+.sala.cinema .lateral { display: none; }
+.sala.cinema .tela-video { width: min(100%, calc((100vh - 350px) * 16 / 9)); margin: 0 auto; }
+.sala.cinema .ambiente { opacity: 0.8; }
+.sala.cinema #painel-youtube .cinema-info {
+  display: flex; align-items: center; gap: 18px; flex-wrap: wrap;
+  width: min(100%, calc((100vh - 350px) * 16 / 9)); margin: 14px auto 0;
+  padding: 10px 12px 10px 18px; border: 1px solid var(--musgo); border-radius: 999px; background: rgba(8, 20, 13, 0.85);
+}
+.cinema-faixa { display: flex; align-items: baseline; gap: 8px; min-width: 0; flex: 1; }
+.cinema-faixa span:last-child { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 600; font-size: 14px; }
+.cinema-rotulo { color: var(--sinal); font-size: 12px; font-weight: 600; flex: none; }
+.sala.cinema #painel-youtube .dica, .sala.cinema #painel-tela .dica:last-of-type { text-align: center; }
+.sala.cinema .barra-reacoes { justify-content: center; }
+
 /* ---------- Telas menores ---------- */
 @media (max-width: 960px) {
   .console-form, .console-form.sem-nome { grid-template-columns: 1fr 1fr; }
   .console-form .botao.primario { grid-column: 1 / -1; min-height: 54px; }
-  .corpo { grid-template-columns: 1fr; }
+  .corpo { grid-template-columns: minmax(0, 1fr); }
   .fila-lista { max-height: none; }
 }
 @media (max-width: 640px) {
@@ -561,6 +604,11 @@ img.avatar { object-fit: cover; background: var(--mata-2); }
   .topo .marca small, .topo .separador, .barra-topo .discord, .topo .eu span, .topo .eu a { display: none; }
   .console-form.sem-nome { grid-template-columns: 1fr; }
   .barra .botao { flex: 1; }
+  .barra .campo { flex-basis: 100%; min-width: 0; }
+  .linha-abas { flex-wrap: wrap; }
+  .topo .titulo { font-size: 14px; }
+  .resultados-lista { grid-template-columns: repeat(2, 1fr); gap: 10px; }
+  .sala.cinema #painel-youtube .cinema-info { border-radius: 18px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

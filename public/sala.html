@@ -24,23 +24,47 @@
 
     <div class="corpo">
       <main>
-        <div class="abas" role="tablist">
-          <button class="aba" role="tab" data-modo="youtube" aria-selected="true">YouTube junto</button>
-          <button class="aba" role="tab" data-modo="tela" aria-selected="false">Tela</button>
+        <div class="linha-abas">
+          <div class="abas" role="tablist">
+            <button class="aba" role="tab" data-modo="youtube" aria-selected="true">YouTube junto</button>
+            <button class="aba" role="tab" data-modo="tela" aria-selected="false">Tela</button>
+          </div>
+          <button class="botao pequeno" id="btn-cinema" type="button" aria-pressed="false" title="Esconde a lateral e aumenta o vídeo (Esc para sair)">Modo cinema</button>
         </div>
 
         <section id="painel-youtube">
           <form class="barra" id="form-yt">
-            <input class="campo" id="link-yt" placeholder="Cole o link de um vídeo ou de uma playlist do YouTube" autocomplete="off">
+            <input class="campo" id="link-yt" placeholder="Busque pelo nome ou cole um link do YouTube" autocomplete="off" enterkeyhint="search">
             <button class="botao primario" type="submit" data-acao="agora">Tocar agora</button>
             <button class="botao" type="submit" data-acao="fila">Adicionar à fila</button>
           </form>
+          <section class="resultados" id="resultados" hidden aria-live="polite">
+            <div class="resultados-topo">
+              <h3 id="resultados-titulo">Resultados</h3>
+              <button class="botao pequeno" type="button" id="fechar-resultados">Fechar</button>
+            </div>
+            <ol class="resultados-lista" id="resultados-lista"></ol>
+          </section>
           <div class="palco">
             <div class="ambiente" id="ambiente-yt" aria-hidden="true"></div>
             <div class="tela-video">
               <div id="yt-player"></div>
               <div class="reacoes" aria-hidden="true"></div>
               <div class="vazio" id="yt-vazio"><div><strong>Nada tocando ainda</strong>Cole um link de vídeo ou playlist acima.<br>Ele toca para todo mundo, no mesmo segundo.</div></div>
+            </div>
+          </div>
+          <div class="cinema-info" id="cinema-info">
+            <div class="cinema-faixa">
+              <span class="cinema-rotulo">Tocando</span>
+              <span id="cinema-atual">Nada tocando ainda</span>
+            </div>
+            <div class="cinema-faixa">
+              <span class="cinema-rotulo">Próximo</span>
+              <span id="cinema-proximo">Fila vazia</span>
+            </div>
+            <div class="fila-botoes">
+              <button class="botao pequeno" type="button" id="cinema-voltar">Voltar</button>
+              <button class="botao pequeno" type="button" id="cinema-pular">Pular</button>
             </div>
           </div>
           <p class="dica" id="yt-status">Play, pause e pulos no vídeo valem para todos. Quando um vídeo acaba, o próximo da fila começa sozinho.</p>

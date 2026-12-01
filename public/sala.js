@@ -11,6 +11,7 @@
   let modoAtual = "youtube";
   let encerrada = false;
   let loginAtivo = false;
+  let buscaLigada = false;
 
   // ---------------- utilidades ----------------
   function avisar(texto, ms = 4500) {
@@ -54,6 +55,7 @@
       fetch("/api/eu").then((x) => (x.ok ? x.json() : null)).catch(() => null),
     ]);
     loginAtivo = Boolean(config.login);
+    buscaLigada = Boolean(config.busca);
     const erroLogin = new URLSearchParams(location.search).get("login");
     if (erroLogin) history.replaceState(null, "", location.pathname);
 
@@ -456,8 +458,13 @@
     e.preventDefault();
     if (!socket) return;
     const agora = e.submitter?.dataset.acao !== "fila";
-    const link = extrairLink($("#link-yt").value);
-    if (!link) return avisar("Não reconheci esse link. Cole o link de um vídeo ou de uma playlist do YouTube.");
+    const texto = $("#link-yt").value.trim();
+    const link = extrairLink(texto);
+    if (!link) {
+      // Não é link: busca pelo nome
+      if (texto.length >= 2) return buscar(texto);
+      return avisar("Digite o nome de uma música ou cole um link do YouTube.");
+    }
 
     let itens = link.id ? [{ videoId: link.id, inicio: link.inicio }] : [];
     if (link.lista) {
@@ -582,16 +589,134 @@
     $("#historico").hidden = historico.length === 0;
     $("#historico-contagem").textContent = historico.length;
     $("#historico-lista").replaceChildren(...historico.map((item) => itemDaFila(item, { historico: true })));
+    $("#cinema-atual").textContent = atual ? atual.titulo || "Carregando título…" : "Nada tocando ainda";
+    $("#cinema-proximo").textContent = proximos[0] ? proximos[0].titulo || "Carregando título…" : "Fila vazia";
     atualizarBotaoPular();
   }
 
   function atualizarBotaoPular() {
     const acompanhado = Number($("#contagem").textContent) > 1;
     $("#btn-pular").textContent = votacaoAtual ? "Votar sim" : "Pular";
+    $("#cinema-pular").textContent = $("#btn-pular").textContent;
+    $("#cinema-pular").disabled = $("#btn-pular").disabled;
+    $("#cinema-voltar").disabled = $("#btn-voltar").disabled;
     $("#btn-pular").title = acompanhado ? "Abre uma votação de 15 segundos para a sala" : "Pula para o próximo da fila";
   }
 
   $("#btn-voltar").addEventListener("click", () => socket?.emit("fila:voltar"));
+
+  // ---------------- Busca de vídeos pelo nome ----------------
+  let buscaAtual = 0;
+
+  function mensagemResultados(texto, carregando = false) {
+    const p = document.createElement("li");
+    p.className = "resultados-msg";
+    p.style.gridColumn = "1 / -1";
+    if (carregando) {
+      const roda = document.createElement("span");
+      roda.className = "carregando";
+      p.append(roda);
+    }
+    p.append(texto);
+    $("#resultados-lista").replaceChildren(p);
+  }
+
+  function fecharResultados() {
+    $("#resultados").hidden = true;
+    buscaAtual += 1;
+  }
+
+  async function buscar(termo) {
+    if (!buscaLigada) {
+      return avisar("A busca pelo nome ainda não foi configurada. Por enquanto, cole o link do YouTube.", 6000);
+    }
+    const minha = ++buscaAtual;
+    $("#resultados").hidden = false;
+    $("#resultados-titulo").textContent = `Resultados para “${termo}”`;
+    mensagemResultados("Buscando no YouTube…", true);
+    let resp;
+    let dados = {};
+    try {
+      resp = await fetch(`/api/busca?q=${encodeURIComponent(termo)}`);
+      dados = await resp.json().catch(() => ({}));
+    } catch {
+      dados = { erro: "Sem conexão com o servidor. Tente de novo." };
+    }
+    if (minha !== buscaAtual) return; // chegou resposta de uma busca antiga
+    if (!resp?.ok) return mensagemResultados(dados.erro || "Não deu para buscar agora.");
+    if (!dados.resultados?.length) return mensagemResultados("Nada encontrado. Tente com outras palavras.");
+
+    $("#resultados-lista").replaceChildren(
+      ...dados.resultados.map((r) => {
+        const li = document.createElement("li");
+        li.className = "resultado";
+        const caixa = document.createElement("div");
+        caixa.className = "capa-caixa";
+        const img = document.createElement("img");
+        img.src = capa(r.videoId);
+        img.alt = "";
+        img.loading = "lazy";
+        caixa.append(img);
+        if (r.duracao) {
+          const d = document.createElement("span");
+          d.className = "duracao";
+          d.textContent = r.duracao;
+          caixa.append(d);
+        }
+        const titulo = document.createElement("div");
+        titulo.className = "fila-titulo";
+        titulo.textContent = r.titulo;
+        titulo.title = r.titulo;
+        const canal = document.createElement("div");
+        canal.className = "fila-canal";
+        canal.textContent = r.canal;
+        const botoes = document.createElement("div");
+        botoes.className = "resultado-botoes";
+        const item = { videoId: r.videoId, titulo: r.titulo, canal: r.canal };
+        const agora = document.createElement("button");
+        agora.type = "button";
+        agora.className = "botao primario";
+        agora.textContent = "Tocar agora";
+        agora.addEventListener("click", () => {
+          socket?.emit("fila:adicionar", { itens: [item], agora: true });
+          $("#link-yt").value = "";
+          fecharResultados();
+        });
+        const fila = document.createElement("button");
+        fila.type = "button";
+        fila.className = "botao";
+        fila.textContent = "+ Fila";
+        fila.addEventListener("click", () => {
+          socket?.emit("fila:adicionar", { itens: [item], agora: false });
+          fila.textContent = "Na fila ✓";
+          fila.classList.add("feito");
+          fila.disabled = true;
+        });
+        botoes.append(agora, fila);
+        li.append(caixa, titulo, canal, botoes);
+        return li;
+      }),
+    );
+  }
+
+  $("#fechar-resultados").addEventListener("click", fecharResultados);
+
+  // ---------------- Modo cinema ----------------
+  function definirCinema(ligado) {
+    document.querySelector(".sala").classList.toggle("cinema", ligado);
+    $("#btn-cinema").setAttribute("aria-pressed", String(ligado));
+    $("#btn-cinema").textContent = ligado ? "Sair do modo cinema" : "Modo cinema";
+    try { localStorage.setItem("cinema", ligado ? "1" : "0"); } catch {}
+  }
+  $("#btn-cinema").addEventListener("click", () => definirCinema(!document.querySelector(".sala").classList.contains("cinema")));
+  $("#cinema-voltar").addEventListener("click", () => $("#btn-voltar").click());
+  $("#cinema-pular").addEventListener("click", () => $("#btn-pular").click());
+  document.addEventListener("keydown", (e) => {
+    if (e.key !== "Escape" || document.fullscreenElement) return;
+    if (!$("#resultados").hidden) return fecharResultados();
+    if (document.querySelector(".sala").classList.contains("cinema")) definirCinema(false);
+  });
+  try { if (localStorage.getItem("cinema") === "1") definirCinema(true); } catch {}
 
   // ---------------- Votação para pular ----------------
   let votacaoAtual = null;

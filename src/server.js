@@ -21,6 +21,7 @@ import {
 import { iniciarBot } from "./bot.js";
 import { buscarInfo, infoEmCache } from "./titulos.js";
 import { configurarLogin, usuarioDoCookie, loginAtivo } from "./login.js";
+import { buscarVideos, buscaAtiva } from "./busca.js";
 
 const PORTA = Number(process.env.PORT) || 3000;
 const URL_BASE = (
@@ -36,6 +37,7 @@ const linkDaSala = (id) => `${URL_BASE}/sala/${id}`;
 // ---------- HTTP ----------
 const app = express();
 app.disable("x-powered-by");
+app.set("trust proxy", 1); // atrás do proxy do Railway: req.ip é o IP de quem acessa
 app.use(express.json({ limit: "10kb" }));
 app.use(express.static(pastaPublica, { index: false }));
 
@@ -45,7 +47,32 @@ app.get("/", (_req, res) => res.sendFile(path.join(pastaPublica, "index.html")))
 app.get("/sala/:id", (_req, res) => res.sendFile(path.join(pastaPublica, "sala.html")));
 app.get("/health", (_req, res) => res.json({ ok: true }));
 
-app.get("/api/config", (_req, res) => res.json({ precisaChave: Boolean(CHAVE_CRIAR), login: loginAtivo }));
+app.get("/api/config", (_req, res) => res.json({ precisaChave: Boolean(CHAVE_CRIAR), login: loginAtivo, busca: buscaAtiva }));
+
+// Busca de vídeos pelo nome: no máximo 15 buscas por minuto por pessoa
+const buscasRecentes = new Map(); // quem -> [instantes]
+app.get("/api/busca", async (req, res) => {
+  if (!buscaAtiva) return res.status(503).json({ erro: "A busca ainda não foi configurada (falta a chave da API do YouTube)." });
+  const usuario = usuarioDoCookie(req.headers.cookie);
+  if (loginAtivo && !usuario) return res.status(401).json({ erro: "Entre com o Discord para buscar." });
+  const q = typeof req.query.q === "string" ? req.query.q.trim() : "";
+  if (q.length < 2) return res.status(400).json({ erro: "Digite pelo menos 2 letras." });
+
+  const quem = usuario?.discordId || req.ip;
+  const agora = Date.now();
+  const lista = (buscasRecentes.get(quem) || []).filter((t) => agora - t < 60_000);
+  if (lista.length >= 15) return res.status(429).json({ erro: "Calma! Muitas buscas seguidas, espere um minutinho." });
+  lista.push(agora);
+  buscasRecentes.set(quem, lista);
+  if (buscasRecentes.size > 1000) buscasRecentes.clear();
+
+  try {
+    res.json({ resultados: await buscarVideos(q) });
+  } catch (err) {
+    console.error("❌ Busca no YouTube falhou:", err?.message ?? err);
+    res.status(502).json({ erro: err.cota ? "A cota diária de buscas do YouTube acabou. Volta amanhã, ou cole o link." : "O YouTube não respondeu. Tente de novo." });
+  }
+});
 
 app.post("/api/salas", (req, res) => {
   if (CHAVE_CRIAR && req.body?.chave !== CHAVE_CRIAR) {
@@ -278,6 +305,9 @@ io.on("connection", (socket) => {
         const inicio = Number.isFinite(i.inicio) && i.inicio > 0 ? Math.min(i.inicio, 86_400) : 0;
         const item = novoItem(i.videoId, nome, inicio);
         Object.assign(item, infoEmCache(i.videoId));
+        // Vindo da busca, já chega com título e canal (o servidor confere depois pelo YouTube)
+        if (!item.titulo && typeof i.titulo === "string") item.titulo = limparTexto(i.titulo, 200);
+        if (!item.canal && typeof i.canal === "string") item.canal = limparTexto(i.canal, 100);
         item.porAvatar = socket.data.avatar ?? null;
         return item;
       });
