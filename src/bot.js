@@ -171,11 +171,20 @@ export async function iniciarBot({ linkDaSala }) {
     clearTimeout(timersDeSaida.get(sala.id));
     timersDeSaida.delete(sala.id);
     if (!sala.discord?.mensagemId) return;
+    // Live acabou: apaga o card do canal. Se não der para apagar, marca como encerrada.
+    let canal = null;
     try {
-      const canal = await client.channels.fetch(sala.discord.canalId);
-      if (canal?.isTextBased()) await canal.messages.edit(sala.discord.mensagemId, cardEncerrado(sala, motivo));
+      canal = await client.channels.fetch(sala.discord.canalId);
+      if (!canal?.isTextBased()) return;
+      await canal.messages.delete(sala.discord.mensagemId);
+      console.log(`🧹 Card da live "${sala.titulo}" apagado (${motivo})`);
     } catch (err) {
-      console.warn("⚠️  Não consegui atualizar o card:", err?.message ?? err);
+      console.warn("⚠️  Não consegui apagar o card, vou marcar como encerrada:", err?.message ?? err);
+      try {
+        if (canal?.isTextBased()) await canal.messages.edit(sala.discord.mensagemId, cardEncerrado(sala, motivo));
+      } catch (err2) {
+        console.warn("⚠️  Também não consegui atualizar o card:", err2?.message ?? err2);
+      }
     }
   });
 
