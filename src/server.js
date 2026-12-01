@@ -28,6 +28,7 @@ const URL_BASE = (
   (process.env.RAILWAY_PUBLIC_DOMAIN ? `https://${process.env.RAILWAY_PUBLIC_DOMAIN}` : `http://localhost:${PORTA}`)
 ).replace(/\/$/, "");
 const CHAVE_CRIAR = process.env.CREATE_KEY || "";
+const FOLGA_SALA_VAZIA_MS = 30_000;
 
 const pastaPublica = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "public");
 const linkDaSala = (id) => `${URL_BASE}/sala/${id}`;
@@ -162,6 +163,8 @@ io.on("connection", (socket) => {
     socket.join(sala.id);
     sala.participantes.set(socket.id, { id: socket.id, nome, avatar, discordId: usuario?.discordId ?? null });
     sala.vaziaDesde = null;
+    clearTimeout(sala.timerVazia); // alguém voltou antes da sala ser excluída
+    sala.timerVazia = null;
     responder({ voce: socket.id, sala: salaPublica(sala) });
     emitirPresenca(sala);
   });
@@ -298,7 +301,14 @@ io.on("connection", (socket) => {
     sala.participantes.delete(socket.id);
     if (sala.transmissor === socket.id) pararTransmissao(sala);
     else if (sala.transmissor) io.to(sala.transmissor).emit("tela:saiu", { id: socket.id });
-    if (sala.participantes.size === 0) sala.vaziaDesde = Date.now();
+    if (sala.participantes.size === 0) {
+      // Saiu o último: exclui a sala. A folga cobre quem só recarregou a página ou teve a internet piscando.
+      sala.vaziaDesde = Date.now();
+      clearTimeout(sala.timerVazia);
+      sala.timerVazia = setTimeout(() => {
+        if (sala.participantes.size === 0) encerrarSala(sala.id, "todo mundo saiu");
+      }, FOLGA_SALA_VAZIA_MS);
+    }
     emitirPresenca(sala);
   });
 });

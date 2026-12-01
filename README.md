@@ -43,7 +43,7 @@ Sem `DISCORD_TOKEN`, roda só o site: abra a página inicial e crie uma sala.
 | `/live lista` | Lista as salas abertas no servidor |
 | `/live link` | Manda o link só para você |
 
-A sala também fecha sozinha 2 min depois que quem abriu sai da call, após 30 min vazia ou após 12 h.
+A sala é excluída 30 s depois que a última pessoa sai (quem abriu pode sair à vontade). Sala que ninguém abriu fecha em 30 min, e nenhuma passa de 12 h. Quando a sala acaba, o card some do canal.
 
 ### Criar o bot
 

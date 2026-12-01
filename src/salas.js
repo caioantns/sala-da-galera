@@ -8,7 +8,7 @@ export const eventosSalas = new EventEmitter();
 
 const salas = new Map();
 const ALFABETO = "abcdefghijkmnopqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-const VAZIA_POR_MS = 30 * 60_000; // fecha a sala depois de 30 min sem ninguém
+const VAZIA_POR_MS = 30 * 60_000; // sala que ninguém abriu fecha depois de 30 min
 const IDADE_MAXIMA_MS = 12 * 60 * 60_000; // e no máximo 12 h depois de aberta
 
 function novoId(tamanho = 12) {
@@ -58,6 +58,7 @@ export function listarSalas() {
 export function encerrarSala(id, motivo = "encerrada") {
   const sala = salas.get(id);
   if (!sala) return false;
+  clearTimeout(sala.timerVazia);
   salas.delete(id);
   sala.encerradaEm = Date.now();
   eventosSalas.emit("encerrada", sala, motivo);
@@ -111,7 +112,7 @@ export function iniciarFaxina() {
     const agora = Date.now();
     for (const sala of salas.values()) {
       if (sala.participantes.size === 0 && sala.vaziaDesde && agora - sala.vaziaDesde > VAZIA_POR_MS) {
-        encerrarSala(sala.id, "ficou vazia por 30 minutos");
+        encerrarSala(sala.id, "ninguém entrou em 30 minutos");
       } else if (agora - sala.criadaEm > IDADE_MAXIMA_MS) {
         encerrarSala(sala.id, "passou de 12 horas aberta");
       }

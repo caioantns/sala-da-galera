@@ -14,7 +14,6 @@ import { criarSala, encerrarSala, listarSalas, eventosSalas } from "./salas.js";
 // O bot não transmite nada no Discord: ele só abre a sala no site,
 // manda o link no canal e fecha a sala quando a live acaba.
 
-const SAIU_DA_CALL_MS = 2 * 60_000;
 const NOME_DO_MODO = { youtube: "YouTube junto", tela: "Transmissão de tela" };
 
 const comando = new SlashCommandBuilder()
@@ -50,8 +49,7 @@ export async function iniciarBot({ linkDaSala }) {
     return null;
   }
 
-  const client = new Client({ intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildVoiceStates] });
-  const timersDeSaida = new Map(); // salaId -> timeout
+  const client = new Client({ intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildVoiceStates] }) // voz: para saber o canal de quem abre;
 
   const salasDoServidor = (guildId) => listarSalas().filter((s) => s.discord?.guildId === guildId);
   const efemera = (content) => ({ content, flags: MessageFlags.Ephemeral });
@@ -145,31 +143,7 @@ export async function iniciarBot({ linkDaSala }) {
     }
   });
 
-  // Fecha a sala 2 min depois que quem abriu sai da call (se voltar antes, cancela)
-  client.on("voiceStateUpdate", (_antes, depois) => {
-    for (const sala of salasDoServidor(depois.guild.id)) {
-      if (sala.discord.anfitriaoId !== depois.id) continue;
-      if (!sala.discord.canalVozId && depois.channelId) sala.discord.canalVozId = depois.channelId;
-      if (!sala.discord.canalVozId) continue;
-
-      if (depois.channelId === sala.discord.canalVozId) {
-        clearTimeout(timersDeSaida.get(sala.id));
-        timersDeSaida.delete(sala.id);
-      } else if (!timersDeSaida.has(sala.id)) {
-        timersDeSaida.set(
-          sala.id,
-          setTimeout(() => {
-            timersDeSaida.delete(sala.id);
-            encerrarSala(sala.id, "quem abriu saiu da call");
-          }, SAIU_DA_CALL_MS),
-        );
-      }
-    }
-  });
-
   eventosSalas.on("encerrada", async (sala, motivo) => {
-    clearTimeout(timersDeSaida.get(sala.id));
-    timersDeSaida.delete(sala.id);
     if (!sala.discord?.mensagemId) return;
     // Live acabou: apaga o card do canal. Se não der para apagar, marca como encerrada.
     let canal = null;
