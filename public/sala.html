@@ -26,8 +26,8 @@
       <main>
         <div class="linha-abas">
           <div class="abas" role="tablist">
-            <button class="aba" role="tab" data-modo="youtube" aria-selected="true">YouTube junto</button>
-            <button class="aba" role="tab" data-modo="tela" aria-selected="false">Tela</button>
+            <button class="aba" role="tab" data-modo="youtube" aria-selected="true">YouTube junto<span class="aba-sinal" id="sinal-yt" title="Tem vídeo tocando" hidden></span></button>
+            <button class="aba" role="tab" data-modo="tela" aria-selected="false">Tela<span class="aba-sinal vivo" id="sinal-tela" title="Alguém está transmitindo" hidden></span></button>
           </div>
           <button class="botao pequeno" id="btn-cinema" type="button" aria-pressed="false" title="Esconde a lateral e aumenta o vídeo (Esc para sair)">Modo cinema</button>
         </div>
@@ -70,7 +70,7 @@
           <p class="dica" id="yt-status">Play, pause e pulos no vídeo valem para todos. Quando um vídeo acaba, o próximo da fila começa sozinho.</p>
         </section>
 
-        <section id="painel-tela" hidden>
+        <section id="painel-tela" class="painel-fora" aria-hidden="true">
           <div class="barra">
             <select class="campo" id="qualidade" title="Qualidade da transmissão">
               <option value="1080">1080p · 30 fps (recomendado)</option>
@@ -80,11 +80,7 @@
             <button class="botao primario" id="btn-transmitir">Transmitir minha tela</button>
             <button class="botao perigo" id="btn-parar" hidden>Parar transmissão</button>
             <button class="botao" id="btn-som" hidden>Ativar som</button>
-            <div class="volume" id="volume-tela" hidden>
-              <button type="button" class="volume-mudo" id="btn-mudo" title="Silenciar" aria-label="Silenciar"></button>
-              <input type="range" id="volume" min="0" max="100" step="1" value="100" aria-label="Seu volume da transmissão">
-              <span class="volume-dica">Só para você</span>
-            </div>
+            <button class="botao" id="btn-sair-tela" type="button" hidden>Parar de assistir</button>
             <span class="status" id="tela-status"></span>
           </div>
           <div class="palco">
@@ -93,12 +89,29 @@
             <video id="video-tela" autoplay playsinline></video>
             <div class="reacoes" aria-hidden="true"></div>
             <button class="btn-tela-cheia" type="button" title="Tela cheia" aria-label="Tela cheia"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H5a2 2 0 0 0-2 2v3M21 8V5a2 2 0 0 0-2-2h-3M3 16v3a2 2 0 0 0 2 2h3M16 21h3a2 2 0 0 0 2-2v-3"/></svg></button>
-            <div class="vazio" id="tela-vazio"><div><strong>Ninguém transmitindo</strong>Clique em “Transmitir minha tela” e escolha uma aba ou janela.</div></div>
+            <div class="vazio" id="tela-vazio"><div>
+              <strong id="tela-vazio-titulo">Ninguém transmitindo</strong>
+              <span id="tela-vazio-texto">Clique em “Transmitir minha tela” e escolha uma aba ou janela.</span>
+              <div><button class="botao primario" id="btn-assistir" type="button" hidden>Assistir transmissão</button></div>
+            </div></div>
           </div>
           </div>
           <p class="dica" id="tela-stats"></p>
           <p class="dica">Para mandar o som, escolha uma <b>aba do Chrome</b> e marque “Compartilhar áudio da aba”. Transmitir funciona no Chrome ou no Edge do computador; no celular dá para assistir.</p>
         </section>
+        <div class="mixer" id="mixer" hidden>
+          <div class="volume" id="volume-yt-caixa" hidden>
+            <button type="button" class="volume-mudo" id="btn-mudo-yt" title="Silenciar o YouTube" aria-label="Silenciar o YouTube"></button>
+            <span class="volume-nome">YouTube</span>
+            <input type="range" id="volume-yt" min="0" max="100" step="1" value="100" aria-label="Seu volume do YouTube">
+          </div>
+          <div class="volume" id="volume-tela" hidden>
+            <button type="button" class="volume-mudo" id="btn-mudo" title="Silenciar" aria-label="Silenciar a transmissão"></button>
+            <span class="volume-nome">Transmissão</span>
+            <input type="range" id="volume" min="0" max="100" step="1" value="100" aria-label="Seu volume da transmissão">
+          </div>
+          <span class="volume-dica">Volume só para você. Dá para ouvir os dois juntos.</span>
+        </div>
         <div class="barra-reacoes" id="barra-reacoes" role="group" aria-label="Reagir">
           <button type="button" data-emoji="😂" aria-label="Rindo">😂</button>
           <button type="button" data-emoji="🔥" aria-label="Fogo">🔥</button>

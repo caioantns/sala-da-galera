@@ -118,11 +118,6 @@ function pararTransmissao(sala) {
   io.to(sala.id).emit("tela:parou");
 }
 
-function pausarYt(sala, por) {
-  if (!sala.yt.tocando) return;
-  sala.yt = { ...sala.yt, tempo: estadoYt(sala).posicao, tocando: false, atualizadoEm: Date.now(), por };
-  io.to(sala.id).emit("yt:estado", estadoYt(sala));
-}
 
 // ---- Fila do YouTube ----
 const filasPendentes = new Map(); // salaId -> timeout (agrupa várias atualizações de título)
@@ -151,7 +146,6 @@ function tocarItem(sala, item, por, registrar = true) {
   cancelarVotacao(sala, "o vídeo mudou");
   sala.atual = item;
   sala.yt = { videoId: item.videoId, itemId: item.id, tocando: true, tempo: item.inicio || 0, atualizadoEm: Date.now(), por };
-  if (sala.modo !== "youtube") mudarModo(sala, "youtube", por);
   io.to(sala.id).emit("yt:estado", estadoYt(sala));
 }
 
@@ -247,13 +241,6 @@ async function preencherTitulos(sala, itens) {
   );
 }
 
-function mudarModo(sala, modo, por) {
-  if (sala.modo === modo) return;
-  sala.modo = modo;
-  if (modo === "tela") pausarYt(sala, por);
-  else pararTransmissao(sala);
-  io.to(sala.id).emit("modo", { modo, por });
-}
 
 io.on("connection", (socket) => {
   const salaDoSocket = () => pegarSala(socket.data.salaId);
@@ -276,11 +263,6 @@ io.on("connection", (socket) => {
     emitirPresenca(sala);
   });
 
-  socket.on("modo", (modo) => {
-    const sala = salaDoSocket();
-    if (!sala || (modo !== "youtube" && modo !== "tela")) return;
-    mudarModo(sala, modo, socket.data.nome);
-  });
 
   // YouTube: play, pause e pulos no vídeo atual valem para todos
   socket.on("yt:atualizar", (dados) => {
@@ -289,7 +271,6 @@ io.on("connection", (socket) => {
     if (!sala.yt.videoId || dados.videoId !== sala.yt.videoId) return; // evento atrasado de um vídeo que já saiu
     const tempo = Number.isFinite(dados.tempo) && dados.tempo >= 0 ? Math.min(dados.tempo, 86_400) : 0;
     sala.yt = { ...sala.yt, tocando: Boolean(dados.tocando), tempo, atualizadoEm: Date.now(), por: socket.data.nome };
-    if (sala.modo !== "youtube") mudarModo(sala, "youtube", socket.data.nome);
     socket.to(sala.id).emit("yt:estado", estadoYt(sala));
   });
 
@@ -411,7 +392,7 @@ io.on("connection", (socket) => {
     if (sala.transmissor && sala.transmissor !== socket.id && sala.participantes.has(sala.transmissor)) {
       return responda({ erro: `${sala.participantes.get(sala.transmissor).nome} já está transmitindo` });
     }
-    mudarModo(sala, "tela", socket.data.nome);
+    // YouTube e transmissão rodam juntos: cada pessoa escolhe a aba que quer ver
     sala.transmissor = socket.id;
     responda({ ok: true });
     socket.to(sala.id).emit("tela:comecou", { id: socket.id, nome: socket.data.nome });

@@ -134,7 +134,7 @@
         if (sala.yt.videoId) aplicarYtRemoto(sala.yt, true);
         if (sala.transmissor && sala.transmissor.id !== eu) {
           definirTransmissor(sala.transmissor.id, sala.transmissor.nome);
-          socket.emit("tela:quero-ver");
+          if (modoAtual === "tela") conectarTela();
         }
       });
     });
@@ -150,10 +150,6 @@
     });
 
     socket.on("presenca", ({ participantes, transmissor }) => desenharPessoas(participantes, transmissor));
-    socket.on("modo", ({ modo, por }) => {
-      if (modo !== modoAtual && por) avisar(`${por} trocou para ${modo === "tela" ? "Tela" : "YouTube junto"}.`, 2500);
-      aplicarModo(modo);
-    });
     socket.on("yt:estado", (estado) => {
       aplicarYtRemoto(estado, false);
       desenharFila();
@@ -165,7 +161,8 @@
     socket.on("tela:comecou", ({ id, nome: quem }) => {
       definirTransmissor(id, quem);
       tentativas = 0;
-      socket.emit("tela:quero-ver");
+      if (modoAtual === "tela") conectarTela();
+      else avisar(`${quem} começou a transmitir a tela. Abra a aba Tela para assistir.`, 6000);
     });
     socket.on("tela:parou", () => {
       if (streamLocal) pararTransmissaoLocal(false);
@@ -179,21 +176,20 @@
   }
 
   // ---------------- modos e pessoas ----------------
+  // Cada pessoa escolhe a aba que quer ver. A outra continua tocando por trás
   function aplicarModo(modo) {
     modoAtual = modo;
     for (const aba of document.querySelectorAll(".aba")) aba.setAttribute("aria-selected", String(aba.dataset.modo === modo));
-    $("#painel-youtube").hidden = modo !== "youtube";
-    $("#painel-tela").hidden = modo !== "tela";
-    $("#fila").hidden = modo !== "youtube";
+    for (const [painel, dele] of [["#painel-youtube", "youtube"], ["#painel-tela", "tela"]]) {
+      $(painel).classList.toggle("painel-fora", modo !== dele);
+      $(painel).setAttribute("aria-hidden", String(modo !== dele));
+    }
+    if (modo === "tela" && transmissorId && transmissorId !== eu && !querVerTela && !parouDeAssistir) conectarTela();
   }
 
   for (const aba of document.querySelectorAll(".aba")) {
     aba.addEventListener("click", () => {
-      const modo = aba.dataset.modo;
-      if (modo === modoAtual || !socket) return;
-      if (modo === "youtube" && transmissorId && transmissorId !== eu && !confirm("Alguém está transmitindo a tela. Trocar para YouTube encerra a transmissão. Trocar mesmo assim?")) return;
-      aplicarModo(modo);
-      socket.emit("modo", modo);
+      if (aba.dataset.modo !== modoAtual) aplicarModo(aba.dataset.modo);
     });
   }
 
@@ -346,6 +342,7 @@
           events: {
             onReady: () => {
               playerPronto = true;
+              aplicarVolumeYt();
               resolver();
             },
             onStateChange: aoMudarEstadoYt,
@@ -589,6 +586,7 @@
     $("#historico").hidden = historico.length === 0;
     $("#historico-contagem").textContent = historico.length;
     $("#historico-lista").replaceChildren(...historico.map((item) => itemDaFila(item, { historico: true })));
+    atualizarMixer();
     $("#cinema-atual").textContent = atual ? atual.titulo || "Carregando título…" : "Nada tocando ainda";
     $("#cinema-proximo").textContent = proximos[0] ? proximos[0].titulo || "Carregando título…" : "Fila vazia";
     atualizarBotaoPular();
@@ -824,6 +822,8 @@
   let transmissorId = null;
   let nomeTransmissor = "";
   let tentativas = 0;
+  let querVerTela = false; // só recebe a transmissão quem abriu a aba Tela (poupa a internet de quem transmite)
+  let parouDeAssistir = false;
 
   function definirTransmissor(id, nome = "") {
     transmissorId = id;
@@ -831,7 +831,27 @@
     if (!id) {
       video.srcObject = null;
       $("#btn-som").hidden = true;
+      querVerTela = false;
+      parouDeAssistir = false;
     }
+    atualizarTela();
+  }
+
+  function conectarTela() {
+    if (!socket || !transmissorId || transmissorId === eu) return;
+    querVerTela = true;
+    parouDeAssistir = false;
+    tentativas = 0;
+    socket.emit("tela:quero-ver");
+    atualizarTela();
+  }
+
+  function sairDaTela() {
+    querVerTela = false;
+    parouDeAssistir = true;
+    if (transmissorId) fecharConexao(transmissorId);
+    video.srcObject = null;
+    $("#btn-som").hidden = true;
     atualizarTela();
   }
 
@@ -842,9 +862,24 @@
     $("#btn-transmitir").disabled = outroTransmitindo;
     $("#btn-parar").hidden = !transmitindo;
     $("#qualidade").hidden = outroTransmitindo;
-    $("#volume-tela").hidden = !outroTransmitindo;
     $("#qualidade").disabled = transmitindo;
-    $("#tela-vazio").hidden = Boolean(transmissorId);
+    const recebendo = outroTransmitindo && querVerTela && Boolean(video.srcObject);
+    $("#volume-tela").hidden = !(outroTransmitindo && querVerTela);
+    $("#btn-sair-tela").hidden = !(outroTransmitindo && querVerTela);
+    $("#tela-vazio").hidden = transmitindo || recebendo;
+    $("#btn-assistir").hidden = !(outroTransmitindo && !querVerTela);
+    if (outroTransmitindo && !querVerTela) {
+      $("#tela-vazio-titulo").textContent = `${nomeTransmissor || "Alguém"} está transmitindo`;
+      $("#tela-vazio-texto").textContent = "Dá para assistir e continuar ouvindo o YouTube junto.";
+    } else if (outroTransmitindo) {
+      $("#tela-vazio-titulo").textContent = "Conectando na transmissão…";
+      $("#tela-vazio-texto").textContent = `Pegando a tela de ${nomeTransmissor || "quem está transmitindo"}.`;
+    } else {
+      $("#tela-vazio-titulo").textContent = "Ninguém transmitindo";
+      $("#tela-vazio-texto").textContent = "Clique em “Transmitir minha tela” e escolha uma aba ou janela.";
+    }
+    $("#sinal-tela").hidden = !transmissorId;
+    atualizarMixer();
     const status = $("#tela-status");
     status.replaceChildren();
     if (transmitindo || outroTransmitindo) {
@@ -886,7 +921,7 @@
         if (id === transmissorId && tentativas < 3) {
           tentativas += 1;
           avisar("Não consegui conectar na transmissão. Tentando de novo…", 3000);
-          setTimeout(() => transmissorId && socket.emit("tela:quero-ver"), 1500);
+          setTimeout(() => transmissorId && querVerTela && socket.emit("tela:quero-ver"), 1500);
         } else if (id === transmissorId) {
           avisar("Não deu para conectar na transmissão. A rede de vocês pode estar bloqueando conexão direta (precisa de TURN).", 8000);
         }
@@ -1027,7 +1062,7 @@
   async function aoSinal({ de, dados }) {
     try {
       if (dados?.descricao?.type === "offer") {
-        if (de !== transmissorId) return;
+        if (de !== transmissorId || !querVerTela) return;
         fecharConexao(de);
         const pc = novaConexao(de);
         await pc.setRemoteDescription(dados.descricao);
@@ -1116,6 +1151,45 @@
       atualizarTela();
     });
   }
+
+  // ---- Volume pessoal do YouTube ----
+  let volumeYt = Number(localStorage.getItem("volumeYt") ?? 100);
+  if (!Number.isFinite(volumeYt)) volumeYt = 100;
+  let mudoYt = localStorage.getItem("mudoYt") === "1";
+  $("#volume-yt").value = volumeYt;
+
+  function aplicarVolumeYt() {
+    $("#btn-mudo-yt").classList.toggle("mudo", mudoYt || volumeYt === 0);
+    $("#btn-mudo-yt").title = mudoYt ? "Ativar o som do YouTube" : "Silenciar o YouTube";
+    if (!playerPronto) return;
+    try {
+      player.setVolume(volumeYt);
+      if (mudoYt) player.mute();
+      else player.unMute();
+    } catch {}
+  }
+  $("#volume-yt").addEventListener("input", () => {
+    volumeYt = Number($("#volume-yt").value);
+    mudoYt = false;
+    localStorage.setItem("volumeYt", String(volumeYt));
+    localStorage.setItem("mudoYt", "0");
+    aplicarVolumeYt();
+  });
+  $("#btn-mudo-yt").addEventListener("click", () => {
+    mudoYt = !mudoYt;
+    localStorage.setItem("mudoYt", mudoYt ? "1" : "0");
+    aplicarVolumeYt();
+  });
+  aplicarVolumeYt();
+
+  function atualizarMixer() {
+    $("#volume-yt-caixa").hidden = !ref.videoId;
+    $("#sinal-yt").hidden = !(ref.videoId && ref.tocando);
+    $("#mixer").hidden = $("#volume-yt-caixa").hidden && $("#volume-tela").hidden;
+  }
+
+  $("#btn-assistir").addEventListener("click", conectarTela);
+  $("#btn-sair-tela").addEventListener("click", sairDaTela);
 
   // ---- Volume pessoal: cada um ajusta o som da transmissão só para si ----
   let mudoPessoal = localStorage.getItem("mudoTela") === "1";

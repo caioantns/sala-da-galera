@@ -10,6 +10,7 @@ O vídeo nunca passa pelo Discord. A sala é um site próprio (Express + Socket.
 | --- | --- |
 | YouTube junto | Cada um toca o vídeo no próprio navegador. Play, pause e pulos de qualquer pessoa valem para todos, e quem entra no meio cai no ponto certo. Tem fila com capa, título e canal: cole vídeos ou playlists inteiras, e o próximo começa sozinho quando um acaba. |
 | Busca | Digite o nome da música e escolha entre os resultados (capa, título, canal e duração), com Tocar agora ou + Fila. |
+| Os dois juntos | YouTube e transmissão rodam ao mesmo tempo. Cada um escolhe a aba que quer ver, e um mixer deixa ajustar o volume de cada um (dá para ouvir os dois). Só recebe a transmissão quem abre a aba Tela. |
 | Modo cinema | Esconde a lateral e aumenta o vídeo, com uma faixa de tocando/próximo. Esc sai. |
 | Na sala | Reações com emoji por cima do vídeo, histórico com "Voltar" e "Já tocaram", e votação de 15 s para pular (mais de 50% dos votos; sozinho na sala, pula direto). |
 | Tela | Uma pessoa transmite uma aba ou janela (Chrome/Edge no PC). O servidor só faz a sinalização; o vídeo vai direto (P2P) para cada espectador. Cada um ajusta o próprio volume da transmissão. |

@@ -543,7 +543,7 @@ img.avatar { object-fit: cover; background: var(--mata-2); }
 .volume-mudo { width: 32px; height: 32px; border-radius: 50%; border: 0; background: var(--mata-2); cursor: pointer; position: relative; }
 .volume-mudo::before { content: "🔊"; font-size: 15px; }
 .volume-mudo.mudo::before { content: "🔇"; }
-.volume input[type="range"] { width: 130px; accent-color: var(--sinal); }
+.volume input[type="range"] { width: 120px; accent-color: var(--sinal); }
 .volume-dica { color: var(--cinza); font-size: 12px; }
 
 /* ---------- Busca de vídeos ---------- */
@@ -588,6 +588,18 @@ img.avatar { object-fit: cover; background: var(--mata-2); }
 .cinema-rotulo { color: var(--sinal); font-size: 12px; font-weight: 600; flex: none; }
 .sala.cinema #painel-youtube .dica, .sala.cinema #painel-tela .dica:last-of-type { text-align: center; }
 .sala.cinema .barra-reacoes { justify-content: center; }
+
+/* ---------- YouTube e transmissão ao mesmo tempo ---------- */
+/* A aba que a pessoa não está vendo continua tocando: fica fora da tela, não escondida */
+.painel-fora { position: fixed !important; left: -12000px; top: 0; width: 1200px; pointer-events: none; }
+.aba { display: inline-flex; align-items: center; gap: 8px; }
+.aba-sinal { width: 8px; height: 8px; border-radius: 50%; background: var(--sinal); box-shadow: 0 0 8px rgba(60, 255, 143, 0.8); }
+.aba-sinal.vivo { animation: pulso 1.8s infinite; }
+.aba[aria-selected="true"] .aba-sinal { background: var(--breu); box-shadow: none; animation: none; }
+.mixer { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 16px; }
+.volume-nome { font-size: 13px; font-weight: 600; }
+.vazio #tela-vazio-texto { display: block; }
+.vazio #btn-assistir { margin-top: 16px; }
 
 /* ---------- Telas menores ---------- */
 @media (max-width: 960px) {
