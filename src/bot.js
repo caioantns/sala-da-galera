@@ -8,13 +8,19 @@ import {
   ButtonBuilder,
   ButtonStyle,
   MessageFlags,
+  PermissionFlagsBits,
+  ChannelType,
 } from "discord.js";
 import { criarSala, encerrarSala, listarSalas, eventosSalas } from "./salas.js";
+// listarSalas também é usado na faxina dos cards antigos
 
 // O bot não transmite nada no Discord: ele só abre a sala no site,
 // manda o link no canal e fecha a sala quando a live acaba.
 
 const NOME_DO_MODO = { youtube: "YouTube junto", tela: "Transmissão de tela" };
+const AUTOR_CARD = "● AO VIVO";
+const AUTOR_ENCERRADO = "Live encerrada";
+const VALIDADE_RESPOSTA_MS = 14 * 60_000; // o Discord deixa mexer na resposta do comando por 15 min
 
 const comando = new SlashCommandBuilder()
   .setName("live")
@@ -51,13 +57,14 @@ export async function iniciarBot({ linkDaSala }) {
 
   const client = new Client({ intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildVoiceStates] }) // voz: para saber o canal de quem abre;
 
+  const salasComInteracao = new Map(); // salaId -> interação do /live abrir
   const salasDoServidor = (guildId) => listarSalas().filter((s) => s.discord?.guildId === guildId);
   const efemera = (content) => ({ content, flags: MessageFlags.Ephemeral });
 
   function cardAberto(sala) {
     const embed = new EmbedBuilder()
       .setColor(0x22e36b)
-      .setAuthor({ name: "● AO VIVO" })
+      .setAuthor({ name: AUTOR_CARD })
       .setTitle(sala.titulo)
       .setDescription(
         `${NOME_DO_MODO[sala.modo]} com <@${sala.discord.anfitriaoId}>.\n` +
@@ -74,7 +81,7 @@ export async function iniciarBot({ linkDaSala }) {
   function cardEncerrado(sala, motivo) {
     const embed = new EmbedBuilder()
       .setColor(0x2b3a30)
-      .setAuthor({ name: "Live encerrada" })
+      .setAuthor({ name: AUTOR_ENCERRADO })
       .setTitle(sala.titulo)
       .setDescription(`Durou ${duracao(sala.encerradaEm - sala.criadaEm)}. Motivo: ${motivo}.`)
       .setTimestamp(sala.encerradaEm);
@@ -101,6 +108,7 @@ export async function iniciarBot({ linkDaSala }) {
       withResponse: true,
     });
     sala.discord.mensagemId = resposta.resource?.message?.id ?? null;
+    salasComInteracao.set(sala.id, i); // para apagar a resposta mesmo sem acesso ao canal
   }
 
   async function parar(i) {
@@ -143,24 +151,71 @@ export async function iniciarBot({ linkDaSala }) {
     }
   });
 
+  // Live acabou: apaga o card. Primeiro pela própria resposta do comando (não precisa
+  // de acesso ao canal, vale por 15 min); depois pelo canal; se nada der, marca como encerrada.
   eventosSalas.on("encerrada", async (sala, motivo) => {
+    const interacao = salasComInteracao.get(sala.id);
+    salasComInteracao.delete(sala.id);
     if (!sala.discord?.mensagemId) return;
-    // Live acabou: apaga o card do canal. Se não der para apagar, marca como encerrada.
+    const recente = interacao && Date.now() - sala.criadaEm < VALIDADE_RESPOSTA_MS;
+
+    if (recente) {
+      try {
+        await interacao.deleteReply();
+        return console.log(`🧹 Card da live "${sala.titulo}" apagado (${motivo})`);
+      } catch (err) {
+        console.warn("⚠️  Não apaguei pela resposta do comando:", err?.message ?? err);
+      }
+    }
     let canal = null;
     try {
       canal = await client.channels.fetch(sala.discord.canalId);
-      if (!canal?.isTextBased()) return;
-      await canal.messages.delete(sala.discord.mensagemId);
-      console.log(`🧹 Card da live "${sala.titulo}" apagado (${motivo})`);
+      if (canal?.isTextBased()) {
+        await canal.messages.delete(sala.discord.mensagemId);
+        return console.log(`🧹 Card da live "${sala.titulo}" apagado pelo canal (${motivo})`);
+      }
     } catch (err) {
-      console.warn("⚠️  Não consegui apagar o card, vou marcar como encerrada:", err?.message ?? err);
+      console.warn(`⚠️  Não consegui apagar o card no canal ${sala.discord.canalId}:`, err?.message ?? err,
+        "→ dê ao bot as permissões Ver canal e Ler histórico de mensagens nesse canal.");
+    }
+    try {
+      if (recente) await interacao.editReply(cardEncerrado(sala, motivo));
+      else if (canal?.isTextBased()) await canal.messages.edit(sala.discord.mensagemId, cardEncerrado(sala, motivo));
+    } catch {}
+  });
+
+  // Ao ligar: apaga cards de lives que já acabaram (as salas não sobrevivem a um reinício)
+  async function limparCardsAntigos(guild) {
+    const eu = guild.members.me ?? (await guild.members.fetchMe().catch(() => null));
+    if (!eu) return;
+    const abertos = new Set(listarSalas().map((s) => s.discord?.mensagemId).filter(Boolean));
+    let apagados = 0;
+    const semAcesso = [];
+    const canais = guild.channels.cache.filter(
+      (c) => (c.type === ChannelType.GuildText || c.type === ChannelType.GuildAnnouncement || c.type === ChannelType.GuildVoice) && c.isTextBased(),
+    );
+    for (const canal of canais.values()) {
+      const perms = canal.permissionsFor(eu);
+      if (!perms?.has([PermissionFlagsBits.ViewChannel, PermissionFlagsBits.ReadMessageHistory])) {
+        semAcesso.push(canal.name);
+        continue;
+      }
       try {
-        if (canal?.isTextBased()) await canal.messages.edit(sala.discord.mensagemId, cardEncerrado(sala, motivo));
-      } catch (err2) {
-        console.warn("⚠️  Também não consegui atualizar o card:", err2?.message ?? err2);
+        const msgs = await canal.messages.fetch({ limit: 50 });
+        for (const m of msgs.values()) {
+          const autor = m.embeds[0]?.author?.name;
+          if (m.author.id !== client.user.id || abertos.has(m.id)) continue;
+          if (autor === AUTOR_CARD || autor === AUTOR_ENCERRADO) {
+            await m.delete().then(() => apagados++).catch(() => {});
+          }
+        }
+      } catch {
+        semAcesso.push(canal.name);
       }
     }
-  });
+    console.log(`🧹 Faxina em ${guild.name}: ${apagados} card(s) antigo(s) apagado(s).` +
+      (semAcesso.length ? ` Sem acesso a ${semAcesso.length} canal(is): ${semAcesso.slice(0, 15).join(", ")}` : ""));
+  }
 
   // Se o bot for adicionado ao servidor depois de ligar, registra o /live na hora
   client.on("guildCreate", async (guild) => {
@@ -183,6 +238,10 @@ export async function iniciarBot({ linkDaSala }) {
           await guild.commands.set(dados);
         }
         console.log(`🤖 Bot ${client.user.tag} pronto (comandos no servidor ${GUILD_ID})`);
+        for (const id of GUILD_ID.split(",").map((g) => g.trim()).filter(Boolean)) {
+          const guild = await client.guilds.fetch(id).catch(() => null);
+          if (guild) await limparCardsAntigos(guild).catch((err) => console.warn("⚠️  Faxina falhou:", err?.message ?? err));
+        }
       } else {
         await client.application.commands.set(dados);
         console.log(`🤖 Bot ${client.user.tag} pronto (comandos globais, podem levar até 1 h para aparecer)`);

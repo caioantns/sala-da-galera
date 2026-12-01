@@ -457,7 +457,7 @@ for (const sinal of ["SIGTERM", "SIGINT"]) {
     if (saindo) return;
     saindo = true;
     for (const sala of listarSalas()) encerrarSala(sala.id, "o servidor reiniciou");
-    setTimeout(() => process.exit(0), 2500).unref();
+    setTimeout(() => process.exit(0), 6000).unref(); // tempo para o bot apagar os cards (o Railway espera 10 s)
     servidor.close();
   });
 }
