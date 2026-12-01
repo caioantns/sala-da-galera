@@ -91,7 +91,7 @@
     $("#som-travado").hidden = true;
     try {
       if (ref.tocando && playerPronto) sincronizarPlayer(false);
-      if (video.srcObject && video.muted && transmissorId && transmissorId !== eu) {
+      if (video.srcObject && video.muted && !mudoPessoal && transmissorId && transmissorId !== eu) {
         video.muted = false;
         video.play().catch(() => {});
         $("#btn-som").hidden = true;
@@ -108,7 +108,10 @@
     conectar(nome);
   });
 
+  let meuNome = "";
+
   function conectar(nome) {
+    meuNome = nome;
     socket = io({ transports: ["websocket", "polling"] });
 
     socket.on("connect", () => {
@@ -124,6 +127,8 @@
         aplicarModo(sala.modo);
         desenharPessoas(sala.participantes, sala.transmissor);
         desenharFila(sala.fila);
+        if (resp.votacao) mostrarVotacao(resp.votacao);
+        else fecharVotacao(null);
         if (sala.yt.videoId) aplicarYtRemoto(sala.yt, true);
         if (sala.transmissor && sala.transmissor.id !== eu) {
           definirTransmissor(sala.transmissor.id, sala.transmissor.nome);
@@ -152,6 +157,9 @@
       desenharFila();
     });
     socket.on("fila", desenharFila);
+    socket.on("votacao", mostrarVotacao);
+    socket.on("votacao:fim", fecharVotacao);
+    socket.on("reacao", mostrarReacao);
     socket.on("tela:comecou", ({ id, nome: quem }) => {
       definirTransmissor(id, quem);
       tentativas = 0;
@@ -223,6 +231,7 @@
     }
     if (transmissor && transmissor.id === transmissorId) nomeTransmissor = transmissor.nome;
     atualizarTela();
+    atualizarBotaoPular();
   }
 
   $("#copiar").addEventListener("click", async () => {
@@ -491,7 +500,7 @@
     return b;
   }
 
-  function itemDaFila(item, { atual = false, numero = 0, ultimo = false } = {}) {
+  function itemDaFila(item, { atual = false, numero = 0, ultimo = false, historico = false } = {}) {
     const li = document.createElement(atual ? "div" : "li");
     li.className = atual ? "fila-item atual" : "fila-item";
 
@@ -505,7 +514,7 @@
     const selo = document.createElement("span");
     selo.className = atual ? "tocando" : "numero";
     selo.textContent = atual ? (ref.tocando ? "Tocando" : "Pausado") : String(numero);
-    caixa.append(selo);
+    if (!historico) caixa.append(selo);
 
     const info = document.createElement("div");
     info.className = "fila-info";
@@ -529,7 +538,12 @@
     info.append(titulo, canal, por);
     li.append(caixa, info);
 
-    if (!atual) {
+    if (historico) {
+      const acoes = document.createElement("div");
+      acoes.className = "fila-acoes";
+      acoes.append(botaoAcao("▶", "Tocar de novo", "", () => socket.emit("historico:tocar", { itemId: item.id })));
+      li.append(acoes);
+    } else if (!atual) {
       const acoes = document.createElement("div");
       acoes.className = "fila-acoes";
       acoes.append(botaoAcao("▶", "Tocar agora", "", () => socket.emit("fila:tocar", { itemId: item.id })));
@@ -541,11 +555,11 @@
     return li;
   }
 
-  let ultimaFila = { atual: null, proximos: [] };
+  let ultimaFila = { atual: null, proximos: [], historico: [] };
 
   function desenharFila(fila) {
     if (fila) ultimaFila = fila;
-    const { atual, proximos } = ultimaFila;
+    const { atual, proximos, historico = [] } = ultimaFila;
     $("#ambiente-yt").style.setProperty("--capa-atual", atual ? `url("https://i.ytimg.com/vi/${atual.videoId}/hqdefault.jpg")` : "");
     const caixaAtual = $("#fila-atual");
     caixaAtual.replaceChildren();
@@ -563,6 +577,113 @@
     $("#fila-contagem").textContent = proximos.length;
     $("#fila-vazia").hidden = proximos.length > 0;
     $("#btn-limpar").hidden = proximos.length === 0;
+
+    $("#btn-voltar").disabled = historico.length === 0;
+    $("#historico").hidden = historico.length === 0;
+    $("#historico-contagem").textContent = historico.length;
+    $("#historico-lista").replaceChildren(...historico.map((item) => itemDaFila(item, { historico: true })));
+    atualizarBotaoPular();
+  }
+
+  function atualizarBotaoPular() {
+    const acompanhado = Number($("#contagem").textContent) > 1;
+    $("#btn-pular").textContent = votacaoAtual ? "Votar sim" : "Pular";
+    $("#btn-pular").title = acompanhado ? "Abre uma votação de 15 segundos para a sala" : "Pula para o próximo da fila";
+  }
+
+  $("#btn-voltar").addEventListener("click", () => socket?.emit("fila:voltar"));
+
+  // ---------------- Votação para pular ----------------
+  let votacaoAtual = null;
+  let relogioVotacao = null;
+  const tituloDaPagina = () => document.title.replace(/^🗳️ Votação · /, "");
+
+  function apito() {
+    // Um "plim" curto para avisar quem está na sala
+    try {
+      const ctx = (apito.ctx ||= new AudioContext());
+      const osc = ctx.createOscillator();
+      const vol = ctx.createGain();
+      osc.frequency.setValueAtTime(880, ctx.currentTime);
+      osc.frequency.exponentialRampToValueAtTime(1320, ctx.currentTime + 0.12);
+      vol.gain.setValueAtTime(0.0001, ctx.currentTime);
+      vol.gain.exponentialRampToValueAtTime(0.12, ctx.currentTime + 0.02);
+      vol.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.35);
+      osc.connect(vol).connect(ctx.destination);
+      osc.start();
+      osc.stop(ctx.currentTime + 0.4);
+    } catch {}
+  }
+
+  function mostrarVotacao(v) {
+    const nova = !votacaoAtual || votacaoAtual.id !== v.id;
+    votacaoAtual = { ...v, recebidaEm: performance.now() };
+    const minha = v.votos?.[eu];
+    $("#votacao").hidden = false;
+    $("#votacao-titulo").textContent = v.por === meuNome && minha === true ? "Você pediu para pular" : `${v.por} quer pular`;
+    $("#votacao-video").textContent = v.titulo;
+    $("#votacao-placar").textContent = `${v.sim} a favor e ${v.nao} contra, de ${v.total} na sala`;
+    $("#votar-sim").setAttribute("aria-pressed", String(minha === true));
+    $("#votar-nao").setAttribute("aria-pressed", String(minha === false));
+    if (nova && minha === undefined) {
+      apito();
+      if (document.hidden) document.title = `🗳️ Votação · ${tituloDaPagina()}`;
+    }
+    clearInterval(relogioVotacao);
+    const passo = () => {
+      if (!votacaoAtual) return;
+      const resta = Math.max(0, votacaoAtual.restante - (performance.now() - votacaoAtual.recebidaEm));
+      $("#votacao-tempo").style.transform = `scaleX(${resta / votacaoAtual.duracao})`;
+    };
+    passo();
+    relogioVotacao = setInterval(passo, 100);
+    atualizarBotaoPular();
+  }
+
+  function fecharVotacao(r) {
+    if (votacaoAtual && r?.id && r.id !== votacaoAtual.id) return;
+    votacaoAtual = null;
+    clearInterval(relogioVotacao);
+    $("#votacao").hidden = true;
+    document.title = tituloDaPagina();
+    atualizarBotaoPular();
+    if (!r || r.cancelada) return;
+    const placar = `${r.sim} a ${r.nao}`;
+    avisar(r.aprovado ? `Pulou: a sala votou ${placar}.` : `Ficou: a sala votou ${placar}.`, 3500);
+  }
+
+  function votar(sim) {
+    if (votacaoAtual) socket?.emit("votar", { id: votacaoAtual.id, sim });
+  }
+  $("#votar-sim").addEventListener("click", () => votar(true));
+  $("#votar-nao").addEventListener("click", () => votar(false));
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden) document.title = tituloDaPagina();
+  });
+
+  // ---------------- Reações ----------------
+  function mostrarReacao({ emoji, nome }) {
+    const painel = modoAtual === "tela" ? "#painel-tela" : "#painel-youtube";
+    const camada = $(`${painel} .reacoes`);
+    if (!camada) return;
+    if (camada.childElementCount > 40) camada.firstElementChild.remove();
+    const el = document.createElement("div");
+    el.className = "reacao";
+    el.style.left = `${8 + Math.random() * 80}%`;
+    el.style.setProperty("--deriva", `${Math.round(Math.random() * 70 - 35)}px`);
+    const e = document.createElement("span");
+    e.className = "emoji";
+    e.textContent = emoji;
+    const quem = document.createElement("span");
+    quem.className = "quem";
+    quem.textContent = nome === meuNome ? "você" : nome;
+    el.append(e, quem);
+    camada.append(el);
+    el.addEventListener("animationend", () => el.remove(), { once: true });
+  }
+
+  for (const botao of document.querySelectorAll("#barra-reacoes button")) {
+    botao.addEventListener("click", () => socket?.emit("reacao", botao.dataset.emoji));
   }
 
   $("#btn-pular").addEventListener("click", () => socket?.emit("fila:pular"));
@@ -596,6 +717,7 @@
     $("#btn-transmitir").disabled = outroTransmitindo;
     $("#btn-parar").hidden = !transmitindo;
     $("#qualidade").hidden = outroTransmitindo;
+    $("#volume-tela").hidden = !outroTransmitindo;
     $("#qualidade").disabled = transmitindo;
     $("#tela-vazio").hidden = Boolean(transmissorId);
     const status = $("#tela-status");
@@ -649,7 +771,8 @@
     pc.ontrack = (e) => {
       if (id !== transmissorId) return;
       video.srcObject = e.streams[0];
-      video.muted = false;
+      video.muted = mudoPessoal;
+      aplicarVolume();
       video.play().catch(() => {
         video.muted = true;
         video.play().catch(() => {});
@@ -868,6 +991,38 @@
       atualizarTela();
     });
   }
+
+  // ---- Volume pessoal: cada um ajusta o som da transmissão só para si ----
+  let mudoPessoal = localStorage.getItem("mudoTela") === "1";
+  const volumeSalvo = Number(localStorage.getItem("volumeTela"));
+  $("#volume").value = Number.isFinite(volumeSalvo) && localStorage.getItem("volumeTela") !== null ? volumeSalvo : 100;
+
+  function aplicarVolume() {
+    video.volume = Number($("#volume").value) / 100;
+    $("#btn-mudo").classList.toggle("mudo", video.muted || video.volume === 0);
+    $("#btn-mudo").title = video.muted ? "Ativar som" : "Silenciar";
+  }
+
+  $("#volume").addEventListener("input", () => {
+    localStorage.setItem("volumeTela", $("#volume").value);
+    if (transmissorId !== eu) {
+      mudoPessoal = false;
+      localStorage.setItem("mudoTela", "0");
+      video.muted = false;
+      $("#btn-som").hidden = true;
+    }
+    aplicarVolume();
+  });
+  $("#btn-mudo").addEventListener("click", () => {
+    if (transmissorId === eu) return;
+    mudoPessoal = !video.muted;
+    localStorage.setItem("mudoTela", mudoPessoal ? "1" : "0");
+    video.muted = mudoPessoal;
+    if (!mudoPessoal) video.play().catch(() => {});
+    aplicarVolume();
+  });
+  video.addEventListener("volumechange", aplicarVolume);
+  aplicarVolume();
 
   // ---- Tela cheia (YouTube e transmissão) ----
   function alternarTelaCheia(caixa) {

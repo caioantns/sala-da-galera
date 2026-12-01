@@ -111,7 +111,17 @@ function emitirFilaDepois(sala) {
   filasPendentes.set(sala.id, setTimeout(() => emitirFila(sala), 400));
 }
 
-function tocarItem(sala, item, por) {
+const LIMITE_HISTORICO = 100;
+const DURACAO_VOTACAO_MS = 15_000;
+const EMOJIS = new Set(["😂", "🔥", "💀", "👏", "❤️", "😮", "😭", "🤡"]);
+
+// registrar=false é usado pelo "voltar", que tira o vídeo do histórico em vez de pôr
+function tocarItem(sala, item, por, registrar = true) {
+  if (registrar && sala.atual && sala.atual !== item) {
+    sala.historico.push(sala.atual);
+    if (sala.historico.length > LIMITE_HISTORICO) sala.historico.shift();
+  }
+  cancelarVotacao(sala, "o vídeo mudou");
   sala.atual = item;
   sala.yt = { videoId: item.videoId, itemId: item.id, tocando: true, tempo: item.inicio || 0, atualizadoEm: Date.now(), por };
   if (sala.modo !== "youtube") mudarModo(sala, "youtube", por);
@@ -127,6 +137,76 @@ function avancar(sala, por) {
     io.to(sala.id).emit("yt:estado", { ...estadoYt(sala), fimDaFila: true });
   }
   emitirFila(sala);
+}
+
+function voltar(sala, por) {
+  const anterior = sala.historico.pop();
+  if (!anterior) return false;
+  if (sala.atual) sala.fila.unshift(sala.atual);
+  tocarItem(sala, anterior, por, false);
+  emitirFila(sala);
+  return true;
+}
+
+// ---- Votação para pular ----
+// Quem pede já vota sim. Acaba antes dos 15 s se a maioria da sala já decidiu;
+// no fim do tempo, conta só quem votou: mais de 50% de sim pula.
+function placar(sala) {
+  const v = sala.votacao;
+  let sim = 0;
+  let nao = 0;
+  for (const voto of v.votos.values()) voto ? sim++ : nao++;
+  return { sim, nao, total: sala.participantes.size };
+}
+
+function estadoVotacao(sala) {
+  const v = sala.votacao;
+  return { id: v.id, itemId: v.itemId, titulo: v.titulo, por: v.por, restante: Math.max(0, v.fim - Date.now()), duracao: DURACAO_VOTACAO_MS, ...placar(sala), votos: Object.fromEntries(v.votos) };
+}
+
+function conferirVotacao(sala, tempoAcabou = false) {
+  const v = sala.votacao;
+  if (!v) return;
+  const { sim, nao, total } = placar(sala);
+  let aprovado = null;
+  if (sim > total / 2) aprovado = true;
+  else if (nao >= total / 2) aprovado = false;
+  else if (tempoAcabou) aprovado = sim / (sim + nao) > 0.5;
+  if (aprovado === null) {
+    io.to(sala.id).emit("votacao", estadoVotacao(sala));
+    return;
+  }
+  clearTimeout(v.timer);
+  sala.votacao = null;
+  io.to(sala.id).emit("votacao:fim", { id: v.id, aprovado, sim, nao, titulo: v.titulo });
+  if (aprovado && sala.atual?.id === v.itemId) avancar(sala, "");
+}
+
+function cancelarVotacao(sala, motivo) {
+  const v = sala.votacao;
+  if (!v) return;
+  clearTimeout(v.timer);
+  sala.votacao = null;
+  io.to(sala.id).emit("votacao:fim", { id: v.id, cancelada: true, motivo });
+}
+
+function pedirParaPular(sala, socket) {
+  if (!sala.atual) return;
+  if (sala.participantes.size <= 1) return avancar(sala, socket.data.nome); // sozinho: pula direto
+  if (sala.votacao) {
+    sala.votacao.votos.set(socket.id, true);
+    return conferirVotacao(sala);
+  }
+  sala.votacao = {
+    id: Math.random().toString(36).slice(2, 10),
+    itemId: sala.atual.id,
+    titulo: sala.atual.titulo || "este vídeo",
+    por: socket.data.nome,
+    fim: Date.now() + DURACAO_VOTACAO_MS,
+    votos: new Map([[socket.id, true]]),
+    timer: setTimeout(() => conferirVotacao(sala, true), DURACAO_VOTACAO_MS),
+  };
+  conferirVotacao(sala);
 }
 
 async function preencherTitulos(sala, itens) {
@@ -165,7 +245,7 @@ io.on("connection", (socket) => {
     sala.vaziaDesde = null;
     clearTimeout(sala.timerVazia); // alguém voltou antes da sala ser excluída
     sala.timerVazia = null;
-    responder({ voce: socket.id, sala: salaPublica(sala) });
+    responder({ voce: socket.id, sala: salaPublica(sala), votacao: sala.votacao ? estadoVotacao(sala) : null });
     emitirPresenca(sala);
   });
 
@@ -217,7 +297,41 @@ io.on("connection", (socket) => {
 
   socket.on("fila:pular", () => {
     const sala = salaDoSocket();
-    if (sala?.atual) avancar(sala, socket.data.nome);
+    if (sala) pedirParaPular(sala, socket);
+  });
+
+  socket.on("votar", (dados) => {
+    const sala = salaDoSocket();
+    if (!sala?.votacao || dados?.id !== sala.votacao.id) return;
+    sala.votacao.votos.set(socket.id, Boolean(dados.sim));
+    conferirVotacao(sala);
+  });
+
+  socket.on("fila:voltar", () => {
+    const sala = salaDoSocket();
+    if (sala) voltar(sala, socket.data.nome);
+  });
+
+  // Toca de novo um vídeo do histórico (uma cópia, para a fila ter ids únicos)
+  socket.on("historico:tocar", (dados) => {
+    const sala = salaDoSocket();
+    const antigo = sala?.historico.find((x) => x.id === dados?.itemId);
+    if (!antigo) return;
+    const item = novoItem(antigo.videoId, socket.data.nome);
+    Object.assign(item, { titulo: antigo.titulo, canal: antigo.canal, porAvatar: socket.data.avatar ?? null });
+    tocarItem(sala, item, socket.data.nome);
+    emitirFila(sala);
+  });
+
+  // Reações: no máximo 6 a cada 3 s por pessoa
+  socket.on("reacao", (emoji) => {
+    const sala = salaDoSocket();
+    if (!sala || !EMOJIS.has(emoji)) return;
+    const agora = Date.now();
+    socket.data.reacoes = (socket.data.reacoes || []).filter((t) => agora - t < 3000);
+    if (socket.data.reacoes.length >= 6) return;
+    socket.data.reacoes.push(agora);
+    io.to(sala.id).emit("reacao", { emoji, nome: socket.data.nome, avatar: socket.data.avatar ?? null });
   });
 
   // Cada navegador avisa quando o vídeo acaba; só o primeiro aviso do vídeo atual conta
@@ -299,6 +413,7 @@ io.on("connection", (socket) => {
     const sala = salaDoSocket();
     if (!sala) return;
     sala.participantes.delete(socket.id);
+    if (sala.votacao) conferirVotacao(sala);
     if (sala.transmissor === socket.id) pararTransmissao(sala);
     else if (sala.transmissor) io.to(sala.transmissor).emit("tela:saiu", { id: socket.id });
     if (sala.participantes.size === 0) {

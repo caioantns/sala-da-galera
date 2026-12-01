@@ -39,6 +39,7 @@
             <div class="ambiente" id="ambiente-yt" aria-hidden="true"></div>
             <div class="tela-video">
               <div id="yt-player"></div>
+              <div class="reacoes" aria-hidden="true"></div>
               <div class="vazio" id="yt-vazio"><div><strong>Nada tocando ainda</strong>Cole um link de vídeo ou playlist acima.<br>Ele toca para todo mundo, no mesmo segundo.</div></div>
             </div>
           </div>
@@ -55,12 +56,18 @@
             <button class="botao primario" id="btn-transmitir">Transmitir minha tela</button>
             <button class="botao perigo" id="btn-parar" hidden>Parar transmissão</button>
             <button class="botao" id="btn-som" hidden>Ativar som</button>
+            <div class="volume" id="volume-tela" hidden>
+              <button type="button" class="volume-mudo" id="btn-mudo" title="Silenciar" aria-label="Silenciar"></button>
+              <input type="range" id="volume" min="0" max="100" step="1" value="100" aria-label="Seu volume da transmissão">
+              <span class="volume-dica">Só para você</span>
+            </div>
             <span class="status" id="tela-status"></span>
           </div>
           <div class="palco">
           <div class="ambiente" aria-hidden="true"></div>
           <div class="tela-video">
             <video id="video-tela" autoplay playsinline></video>
+            <div class="reacoes" aria-hidden="true"></div>
             <button class="btn-tela-cheia" type="button" title="Tela cheia" aria-label="Tela cheia"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H5a2 2 0 0 0-2 2v3M21 8V5a2 2 0 0 0-2-2h-3M3 16v3a2 2 0 0 0 2 2h3M16 21h3a2 2 0 0 0 2-2v-3"/></svg></button>
             <div class="vazio" id="tela-vazio"><div><strong>Ninguém transmitindo</strong>Clique em “Transmitir minha tela” e escolha uma aba ou janela.</div></div>
           </div>
@@ -68,13 +75,26 @@
           <p class="dica" id="tela-stats"></p>
           <p class="dica">Para mandar o som, escolha uma <b>aba do Chrome</b> e marque “Compartilhar áudio da aba”. Transmitir funciona no Chrome ou no Edge do computador; no celular dá para assistir.</p>
         </section>
+        <div class="barra-reacoes" id="barra-reacoes" role="group" aria-label="Reagir">
+          <button type="button" data-emoji="😂" aria-label="Rindo">😂</button>
+          <button type="button" data-emoji="🔥" aria-label="Fogo">🔥</button>
+          <button type="button" data-emoji="💀" aria-label="Morri">💀</button>
+          <button type="button" data-emoji="👏" aria-label="Palmas">👏</button>
+          <button type="button" data-emoji="❤️" aria-label="Coração">❤️</button>
+          <button type="button" data-emoji="😮" aria-label="Surpreso">😮</button>
+          <button type="button" data-emoji="😭" aria-label="Chorando">😭</button>
+          <button type="button" data-emoji="🤡" aria-label="Palhaço">🤡</button>
+        </div>
       </main>
 
       <aside class="lateral">
         <div class="cartao fila" id="fila">
           <div class="fila-topo">
             <h3>Tocando agora</h3>
-            <button class="botao pequeno" id="btn-pular" disabled>Pular</button>
+            <div class="fila-botoes">
+              <button class="botao pequeno" id="btn-voltar" disabled title="Toca de novo o vídeo anterior">Voltar</button>
+              <button class="botao pequeno" id="btn-pular" disabled>Pular</button>
+            </div>
           </div>
           <div id="fila-atual"><p class="dica fila-nada">Nada tocando ainda.</p></div>
           <div class="fila-topo fila-topo-seguir">
@@ -83,6 +103,10 @@
           </div>
           <ol class="fila-lista" id="fila-lista"></ol>
           <p class="dica fila-nada" id="fila-vazia">Cole um link e clique em “Adicionar à fila”. Playlists entram inteiras.</p>
+          <details class="historico" id="historico" hidden>
+            <summary><h3>Já tocaram <span class="conta">(<span id="historico-contagem">0</span>)</span></h3></summary>
+            <ol class="fila-lista" id="historico-lista"></ol>
+          </details>
         </div>
         <div class="cartao">
           <h3>Na sala <span class="conta">(<span id="contagem">0</span>)</span></h3>
@@ -126,6 +150,21 @@
   </div>
 
   <button class="som-travado" id="som-travado" type="button" hidden><span class="ponto-vivo"></span>Clique em qualquer lugar para liberar o som</button>
+
+  <div class="votacao" id="votacao" role="alertdialog" aria-labelledby="votacao-titulo" hidden>
+    <div class="votacao-texto">
+      <strong id="votacao-titulo"></strong>
+      <span id="votacao-video"></span>
+    </div>
+    <div class="votacao-barra"><span id="votacao-tempo"></span></div>
+    <div class="votacao-rodape">
+      <span id="votacao-placar"></span>
+      <div class="votacao-botoes">
+        <button class="botao pequeno" type="button" id="votar-nao">Manter</button>
+        <button class="botao pequeno primario" type="button" id="votar-sim">Pular</button>
+      </div>
+    </div>
+  </div>
 
   <div class="aviso" id="aviso" hidden></div>
 

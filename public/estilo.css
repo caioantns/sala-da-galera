@@ -416,7 +416,7 @@ select.campo { appearance: none; padding-right: 38px; background-image: linear-g
 
 /* Fila */
 .fila-topo { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
-.fila-topo h3 { margin: 0; }
+.fila-topo h3 { margin: 0; white-space: nowrap; }
 .fila-topo-seguir { margin-top: 20px; padding-top: 18px; border-top: 1px solid var(--musgo); }
 .fila-nada { margin: 0; }
 .fila-lista { list-style: none; margin: 0 -6px; padding: 0; display: grid; gap: 2px; max-height: 52vh; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--musgo) transparent; }
@@ -455,7 +455,7 @@ select.campo { appearance: none; padding-right: 38px; background-image: linear-g
 .convite { font-size: 13px; color: var(--sinal); font-weight: 600; margin: 0 0 10px; display: flex; align-items: center; gap: 8px; }
 
 /* Tela cheia */
-.btn-tela-cheia { position: absolute; right: 14px; bottom: 14px; z-index: 3; display: grid; place-items: center; width: 42px; height: 42px; border-radius: 12px; border: 1px solid rgba(60, 255, 143, 0.4); background: rgba(2, 8, 5, 0.75); color: var(--sinal); cursor: pointer; opacity: 0; transition: opacity 0.2s, background 0.15s; }
+.btn-tela-cheia { position: absolute; right: 14px; bottom: 14px; z-index: 5; display: grid; place-items: center; width: 42px; height: 42px; border-radius: 12px; border: 1px solid rgba(60, 255, 143, 0.4); background: rgba(2, 8, 5, 0.75); color: var(--sinal); cursor: pointer; opacity: 0; transition: opacity 0.2s, background 0.15s; }
 .tela-video:hover .btn-tela-cheia, .btn-tela-cheia:focus-visible { opacity: 1; }
 .btn-tela-cheia:hover { background: rgba(60, 255, 143, 0.18); }
 @media (hover: none) { .btn-tela-cheia { opacity: 1; } }
@@ -479,6 +479,73 @@ img.avatar { object-fit: cover; background: var(--mata-2); }
   font-weight: 600; box-shadow: 0 16px 40px -14px rgba(60, 255, 143, 0.6);
 }
 
+/* ---------- Reações ---------- */
+.barra-reacoes { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 16px; }
+.barra-reacoes button {
+  width: 46px; height: 46px; border-radius: 14px;
+  border: 1px solid var(--musgo); background: var(--mata);
+  font-size: 22px; line-height: 1; cursor: pointer;
+  display: grid; place-items: center;
+  transition: transform 0.12s, border-color 0.15s, background 0.15s;
+}
+.barra-reacoes button:hover { border-color: #2a5a3e; background: var(--mata-2); transform: translateY(-2px); }
+.barra-reacoes button:active { transform: scale(0.9); }
+.reacoes { position: absolute; inset: 0; z-index: 4; pointer-events: none; overflow: hidden; }
+.tela-video iframe, .tela-video video { z-index: 0; }
+.tela-video .vazio { z-index: 1; }
+.reacao {
+  position: absolute; bottom: 6%;
+  display: grid; justify-items: center; gap: 2px;
+  animation: subir 2.8s cubic-bezier(0.2, 0.7, 0.3, 1) forwards;
+  will-change: transform, opacity;
+}
+.reacao .emoji { font-size: clamp(30px, 4vw, 46px); line-height: 1; filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.5)); }
+.reacao .quem { font-size: 11px; font-weight: 600; color: var(--nevoa); background: rgba(2, 8, 5, 0.7); padding: 1px 7px; border-radius: 999px; white-space: nowrap; }
+@keyframes subir {
+  0% { transform: translate(0, 20px) scale(0.6); opacity: 0; }
+  12% { transform: translate(0, 0) scale(1.1); opacity: 1; }
+  70% { opacity: 1; }
+  100% { transform: translate(var(--deriva, 0px), -260px) scale(1); opacity: 0; }
+}
+
+/* ---------- Votação para pular ---------- */
+.votacao {
+  position: fixed; left: 50%; top: 84px; transform: translateX(-50%); z-index: 16;
+  width: min(420px, calc(100% - 28px));
+  background: rgba(8, 20, 13, 0.96); border: 1px solid rgba(60, 255, 143, 0.45);
+  border-radius: 20px; padding: 16px 18px 14px;
+  box-shadow: 0 24px 60px -18px rgba(0, 0, 0, 0.9), 0 0 40px -12px rgba(60, 255, 143, 0.5);
+  animation: chegar 0.25s ease-out;
+}
+@keyframes chegar { from { transform: translate(-50%, -10px); opacity: 0; } }
+.votacao-texto strong { display: block; font-family: var(--fonte-titulo); font-weight: 600; font-size: 15px; }
+.votacao-texto span { display: block; color: var(--cinza); font-size: 13px; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.votacao-barra { height: 4px; border-radius: 4px; background: var(--musgo); margin: 12px 0; overflow: hidden; }
+.votacao-barra span { display: block; height: 100%; background: var(--sinal); transform-origin: left; }
+.votacao-rodape { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+#votacao-placar { color: var(--cinza); font-size: 13px; }
+.votacao-botoes { display: flex; gap: 6px; }
+.votacao-botoes .botao[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--nevoa); }
+
+/* ---------- Fila: voltar e histórico ---------- */
+.fila-botoes { display: flex; gap: 6px; }
+.historico { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--musgo); }
+.historico summary { cursor: pointer; list-style: none; display: flex; align-items: center; gap: 8px; }
+.historico summary::-webkit-details-marker { display: none; }
+.historico summary::after { content: ""; width: 7px; height: 7px; border-right: 2px solid var(--cinza); border-bottom: 2px solid var(--cinza); transform: rotate(-45deg); transition: transform 0.15s; margin-left: auto; }
+.historico[open] summary::after { transform: rotate(45deg); }
+.historico summary h3 { margin: 0; }
+.historico .fila-lista { margin-top: 12px; }
+.historico .fila-item { opacity: 0.85; }
+
+/* ---------- Volume pessoal da transmissão ---------- */
+.volume { display: inline-flex; align-items: center; gap: 10px; padding: 6px 14px 6px 6px; border: 1px solid var(--musgo); border-radius: 999px; background: var(--mata); }
+.volume-mudo { width: 32px; height: 32px; border-radius: 50%; border: 0; background: var(--mata-2); cursor: pointer; position: relative; }
+.volume-mudo::before { content: "🔊"; font-size: 15px; }
+.volume-mudo.mudo::before { content: "🔇"; }
+.volume input[type="range"] { width: 130px; accent-color: var(--sinal); }
+.volume-dica { color: var(--cinza); font-size: 12px; }
+
 /* ---------- Telas menores ---------- */
 @media (max-width: 960px) {
   .console-form, .console-form.sem-nome { grid-template-columns: 1fr 1fr; }
@@ -497,6 +564,10 @@ img.avatar { object-fit: cover; background: var(--mata-2); }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { animation: none !important; transition: none !important; }
+  .reacao { animation: sumir 2s forwards !important; }
+  *, *::before, *::after { transition: none !important; }
+  .ponto-vivo, .sinal span, .logo-sg, .votacao { animation: none !important; }
   .sinal { display: none; }
 }
+
+@keyframes sumir { 0%, 70% { opacity: 1; } 100% { opacity: 0; } }

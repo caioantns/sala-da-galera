@@ -40,6 +40,8 @@ export function criarSala({ titulo, modo = "youtube", anfitriao = "", discord = 
     yt: { videoId: null, itemId: null, tocando: false, tempo: 0, atualizadoEm: agora, por: "" },
     atual: null, // item da fila que está tocando: { id, videoId, titulo, por }
     fila: [], // próximos itens
+    historico: [], // o que já tocou, do mais antigo ao mais recente
+    votacao: null, // votação para pular em andamento
     discord, // { guildId, canalId, mensagemId, anfitriaoId, canalVozId } quando aberta pelo bot
   };
   salas.set(id, sala);
@@ -59,6 +61,7 @@ export function encerrarSala(id, motivo = "encerrada") {
   const sala = salas.get(id);
   if (!sala) return false;
   clearTimeout(sala.timerVazia);
+  clearTimeout(sala.votacao?.timer);
   salas.delete(id);
   sala.encerradaEm = Date.now();
   eventosSalas.emit("encerrada", sala, motivo);
@@ -89,7 +92,11 @@ export function novoItem(videoId, por, inicio = 0) {
 
 export function filaPublica(sala) {
   const semInicio = ({ id, videoId, titulo, canal, por, porAvatar }) => ({ id, videoId, titulo, canal, por, porAvatar });
-  return { atual: sala.atual ? semInicio(sala.atual) : null, proximos: sala.fila.map(semInicio) };
+  return {
+    atual: sala.atual ? semInicio(sala.atual) : null,
+    proximos: sala.fila.map(semInicio),
+    historico: sala.historico.slice(-50).reverse().map(semInicio), // mais recente primeiro
+  };
 }
 
 export function salaPublica(sala) {
